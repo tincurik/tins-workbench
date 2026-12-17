@@ -1,0 +1,7 @@
+# Optional local voice stack: push-to-talk speech-to-text and read-aloud.
+faster-whisper>=1.2.1   # speech to text (panes/_stt_worker.py, panes/_turn_worker.py)
+av>=19.0.1              # audio decoding for the STT worker
+onnxruntime>=1.30.0     # Kokoro TTS and the turn detector
+kokoro-onnx>=0.4.7      # read-aloud voice; models in ~/.cache/kokoro (kokoro-v1.0.onnx, voices-v1.0.bin)
+soundfile>=0.14.0       # WAV out of the TTS worker
+numpy>=2.0

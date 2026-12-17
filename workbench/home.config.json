@@ -1,0 +1,4 @@
+{
+  "projects": {},
+  "_readme": "Home's own settings. Per-project card text and deadlines go under projects: {\"<id>\": {\"title\": ..., \"kicker\": ..., \"deadline\": ...}}. A deadline set here is one of the three feeds the month schedule is built from. This file used to hold network/weather/news keys; the feed was removed on 2026-09-07 and Home opens no sockets now (git show 3463fa4~1:workbench/panes/home.py)."
+}

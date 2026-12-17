@@ -1,0 +1,4 @@
+# Minimal Workbench runtime dependencies (server + agent panes + collab + phone push).
+# Cloud providers use their own CLIs (claude, codex, agy); a local OpenAI-compatible endpoint uses the stdlib.
+psutil>=5.9
+cryptography>=42

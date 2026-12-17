@@ -1,0 +1,5 @@
+# Push-to-talk vocabulary hints (one per line)
+Workbench
+pane
+Claude
+Codex

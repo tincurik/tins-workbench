@@ -1,0 +1,2017 @@
+/* Workbench design system — an instrument panel, not a website.
+ *
+ * Palette validated with the dataviz skill's checker on BOTH surfaces:
+ * categorical (--a/--b) and status (--gain/--loss) pass the lightness band,
+ * chroma floor, CVD separation, normal-vision floor and contrast.
+ *
+ * The canary is deliberately NOT a hue. A canary is a flag, not a value, so it
+ * gets a glyph and muted ink — and a third status hue failed the
+ * normal-vision floor against --loss anyway.
+ *
+ * Three theme states, because "system" stamps nothing on the root element.
+ */
+:root{
+  --bg:#f3f3f3; --panel:#fff; --sunk:#ebebeb; --line:#dcdcdc; --hair:#e8e8e8;
+  --ink:#1a1a1a; --dim:#525252; --faint:#6b6b6b;
+  --a:#9a6410; --b:#1f6fa8; --gain:#0f7f62; --loss:#b23f2c; --accent:#9a6410;--yel:#8a6d00;
+  --on-acc:#fff; --prov-g:#1558b0; --prov-a:#a84424; --prov-o:#0b755b; --prov-l:#6246c9; --cloud:#0369a1; --warn-o:#c2410c;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  --ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --r:9px;
+  /* who sent it (sender.py, one colour per person; no new hue: the Workbench's own marks, mixed where the palette has too few; follows the theme because it reads --yel/--b/--gain/--loss) */
+  --who-0:var(--yel); --who-1:var(--b); --who-2:color-mix(in srgb,var(--gain) 78%,var(--b)); --who-3:color-mix(in srgb,var(--loss) 55%,var(--b)); --who-4:var(--faint);
+  --z:1;                 /* per-window zoom; see #shell */
+  /* scrollbar slider — VS Code's values (scrollbarSlider.background /
+     .hoverBackground / .activeBackground), light theme */
+  --sb:rgba(100,100,100,.4); --sb-h:rgba(100,100,100,.7); --sb-a:rgba(0,0,0,.6);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#181818; --panel:#1f1f1f; --sunk:#141414; --line:#2e2e2e; --hair:#252525;
+  --ink:#cccccc; --dim:#a6a6a6; --faint:#8a8a8a;
+  --a:#c07f22; --b:#4a9ad4; --gain:#3aa88a; --loss:#e06045; --accent:#c07f22;--yel:#e0b43c;
+  --on-acc:#141414; --prov-g:#7cb7ff; --prov-a:#e69b7f; --prov-o:#5bd1b0; --prov-l:#c3aeff; --cloud:#7dd3fc; --warn-o:#fb923c;
+  --sb:rgba(121,121,121,.4); --sb-h:rgba(100,100,100,.7); --sb-a:rgba(191,191,191,.4);
+}}
+:root[data-theme=dark]{
+  --bg:#181818; --panel:#1f1f1f; --sunk:#141414; --line:#2e2e2e; --hair:#252525;
+  --ink:#cccccc; --dim:#a6a6a6; --faint:#8a8a8a;
+  --a:#c07f22; --b:#4a9ad4; --gain:#3aa88a; --loss:#e06045; --accent:#c07f22;--yel:#e0b43c;
+  --on-acc:#141414; --prov-g:#7cb7ff; --prov-a:#e69b7f; --prov-o:#5bd1b0; --prov-l:#c3aeff; --cloud:#7dd3fc; --warn-o:#fb923c;
+  --sb:rgba(121,121,121,.4); --sb-h:rgba(100,100,100,.7); --sb-a:rgba(191,191,191,.4);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:13px/1.55 var(--ui);font-variant-numeric:tabular-nums;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+/* Plain text keeps the arrow; only places you type show the I-beam (The owner,
+   2026-10-09: over chat text the pointer flipped arrow/I-beam at every line
+   gap and margin). Selecting text still works, it is only the pointer shape. */
+html{cursor:default}
+input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],
+  [type=range],[type=color],[type=file],[type=image]),textarea,
+[contenteditable]:not([contenteditable=false]){cursor:text}
+a{color:var(--b);text-decoration:none} a:hover{text-decoration:underline}
+/* The scrollbar is a position readout, not a control you look at. Colours are
+   VS Code's slider tokens (2026-09-01): translucent grey, so it reads the same
+   over --bg, --panel and --sunk without three rules. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--sb);border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:var(--sb-h)}
+::-webkit-scrollbar-thumb:active{background:var(--sb-a)}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
+
+/* ── shell ──
+   zoom is per WINDOW, not per browser: a 420px progress window on a second
+   monitor wants bigger text than a 4K editor window does. The /var(--z)
+   compensation is what keeps a zoomed shell exactly one viewport tall and
+   wide — without it, `zoom` scales the 100vh box too and the header walks off
+   the bottom. */
+#shell{display:flex;flex-direction:column;zoom:var(--z);
+  height:calc(100vh / var(--z));width:calc(100% / var(--z))}
+header{display:flex;align-items:center;gap:14px;padding:0 14px;height:46px;
+  background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto;
+  min-width:0}
+/* ── safe areas, ONLY when installed ─────────────────────────────────────
+   Installed to a home screen the manifest says display:standalone, so this
+   runs fullscreen: the status bar lands on the nav and the home indicator on
+   the composer's send button. That needs insets, and env(safe-area-inset-*)
+   reports 0 until viewport-fit=cover is set on the viewport meta.
+
+   The gate is the whole lesson. Both were set unconditionally first, and in a
+   browser TAB viewport-fit=cover draws the page under the browser's own
+   toolbar: "i dont see shit again the top bar is covered by the chrome top
+   bar". A tab is already inset by the browser for its own chrome and has
+   nothing to opt into. Android Chrome reports real insets to tabs in
+   edge-to-edge mode too, so leaving the height arithmetic ungated is not
+   harmless either — hence the media query rather than trusting env() to be 0.
+   index.html sets viewport-fit only in the same two display modes. */
+@media (display-mode:standalone),(display-mode:fullscreen){
+  header{padding-top:env(safe-area-inset-top);
+    height:calc(46px + env(safe-area-inset-top));
+    padding-left:max(14px,env(safe-area-inset-left));
+    padding-right:max(14px,env(safe-area-inset-right))}
+}
+/* narrow: the subtitle is the first thing worth losing, then the repo
+   name — the tab strip and the window controls are what you navigate
+   with, so they are the last to give way. */
+@media (max-width:640px){.brand small{display:none}}
+@media (max-width:460px){.brand{display:none}}
+.brand{font-weight:650;letter-spacing:-.01em;white-space:nowrap;position:relative}
+.brand small{color:var(--faint);font-weight:400;margin-left:7px}
+
+/* min-width:0 is the whole fix, and it is not optional. A flex item defaults
+   to min-width:auto, which means it REFUSES to shrink below its content — so
+   `overflow-x:auto` here never engaged. The tab strip simply grew past the
+   header and shoved the body sideways: 53px of horizontal overflow at 360px,
+   83px at 330px, on every route. With min-width:0 the strip can shrink, and
+   the overflow it already asked for finally scrolls instead of spilling.
+   The scrollbar is hidden because this is a tab strip, not a document. */
+/* the usage bars sit in the free space between Home and the nav: both carry
+   margin-left:auto, so the slack splits and the bars land in the middle */
+/* a remembered reading, drawn while the meter is unreachable */
+#quotaBars.stale{opacity:.55}
+#quotaBars{display:flex;gap:14px;align-items:center;flex:0 0 auto;cursor:pointer;
+  font-size:11.5px;color:var(--dim);user-select:none}
+#quotaBars[hidden]{display:none}
+#quotaBars{margin-left:10px}
+#providerBars{display:flex;flex-direction:row;align-items:center;gap:14px;flex:0 0 auto;margin-left:auto}
+#providerBars #quotaBars{margin-left:0}
+#geminiBars{display:flex;align-items:center;cursor:pointer;flex:0 0 auto}
+#geminiBars.stale{opacity:.55}
+#geminiBars[hidden]{display:none}
+@media (max-width:700px){#geminiBars{display:none}}
+#openaiBars{display:flex;gap:14px;align-items:center;cursor:pointer;font-size:11.5px;color:var(--dim)}
+#openaiBars.stale{opacity:.55}
+#openaiBars[hidden]{display:none}
+#providerBars,#providerBars #quotaBars,#providerBars #openaiBars{gap:8px}
+#providerBars .qb{padding:7px 0}
+#providerBars .qb-n{display:inline-block;min-width:38px}
+#providerBars .qb-l{display:inline-block;font-size:11px}
+@media(max-width:700px){#providerBars{display:none}}
+.qb{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.qb-l{color:inherit}  /* as light as the hours text and the nav (The owner, 2026-10-09) */
+.qb-pace{font-size:10.5px;font-weight:600;margin-left:-2px}
+.qb-p{font-size:11px;font-weight:600;min-width:28px;text-align:right}
+.qb-n{font-size:11px;min-width:34px}
+/* ONE row at every desktop width (The owner, 2026-10-09, after a two-row header: "this is not it i want a single line").
+   The nav tabs and the icon buttons never shrink; the meters give way instead, in this order as the window narrows:
+   the hours/reset text, the bar length, then the brand. Labels stay, small ("keep it compact but keep it there"). */
+@media (max-width:2299px){
+  .qb-l,#providerBars .qb-l{font-size:10px;min-width:0}
+  #quotaBars,#providerBars,#providerBars #quotaBars{gap:8px}
+}
+/* The cut-offs are the widths where the row measured at least ~40px of spare room (fixture_probe openai_usage_ui
+   sweeps 1000-2560 px for horizontal overflow). They had drifted when the Letters, GPU queue and window buttons were
+   added: the brand overflowed 21px at 1500, the reset text 141px at 1700, the labels 56px at 1300. */
+@media (max-width:1699px){.qb-n,#providerBars .qb-n{display:none}}
+@media (max-width:1699px){header{gap:10px}}
+@media (max-width:1599px){.brand{display:none}}
+@media (max-width:1499px){header{gap:8px}nav button{padding:6px 9px}}
+@media (max-width:1399px){.qb-l,#providerBars .qb-l{display:none}}
+@media (max-width:700px){#quotaBars{display:none}}
+nav{display:flex;gap:2px;margin-left:auto;flex:0 0 auto;min-width:0;
+  scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:none;border:0;padding:6px 12px;border-radius:6px;color:var(--dim);
+  cursor:pointer;letter-spacing:.04em;font-size:11px;text-transform:uppercase;
+  font-weight:600;white-space:nowrap}
+nav button:hover{background:var(--sunk);color:var(--ink)}
+nav button[aria-selected=true]{background:var(--accent);color:var(--on-acc)}
+/* Compact header, a 38px row ("gonna need a bit of a top header redesign now its too spacey"). Home and the
+   Workbench tab chip (with its +) on the left ("home tab and the tab+ can be on the left still im used to that"); the
+   usage meters end at the centre line and the nav starts at it ("usage bar and the buttons close to the middle usage
+   left and buttons right"); add-a-pane is the nav's last button (app.js). Below 1000px the meters and nav follow the
+   left cluster in the row. The phone shell hides this header. */
+@media (min-width:761px){
+  header{height:38px;gap:6px;padding:0 10px;position:relative}
+  header > .brand{display:none}
+  header > #wtabs{order:1;margin-left:4px}
+  header > #lettersBtn,header > #themeBtn{order:2}
+  nav > #addBtn{height:26px;width:28px;min-width:28px;padding:0;margin-left:6px}
+  header > #providerBars{order:3;margin-left:auto;padding-right:10px;border-right:1px solid var(--line)}
+  header > nav{order:4;margin-right:auto}
+  nav button{padding:5px 10px}
+}
+@media (min-width:1000px){
+  header > #providerBars{position:absolute;right:50%;top:50%;transform:translateY(-50%);margin:0 6px 0 0}
+  header > nav{position:absolute;left:50%;top:50%;transform:translateY(-50%);margin:0}
+}
+.icon{background:none;border:1px solid var(--line);border-radius:7px;
+  min-width:30px;height:28px;cursor:pointer;color:var(--dim);padding:0 7px;
+  display:inline-flex;align-items:center;justify-content:center}
+.icon:hover{border-color:var(--accent);color:var(--ink)}
+
+/* ── icons ───────────────────────────────────────────────────────────────
+   Every glyph in the shell is inline SVG that inherits currentColor. Emoji
+   are banned on purpose: they arrive in their own hue and their own weight,
+   and in a palette where colour is meaning (--a/--b categorical, --gain/
+   --loss status) a coloured pushpin reads as a value. One 16-unit authoring
+   grid, three display sizes, no third hue. */
+.wbi{width:14px;height:14px;display:block;flex:0 0 auto}
+.barIcon .wbi{width:12px;height:12px}
+.wbmg .wbi{width:13px;height:13px}
+/* #main is the split container. Scrolling belongs to each cell, so that two
+   panes side by side scroll independently — like editor groups. */
+#main{flex:1;position:relative;display:flex;min-height:0;overflow:hidden}
+.pane{padding:15px;max-width:1560px;margin:0 auto}
+.pane.full{max-width:none;padding:0;height:100%}
+
+/* ── the strip ───────────────────────────────────────────────────────────
+   One horizontal row of CELLS, in the order you dragged them into — Chrome
+   tabs, not a grid. Cell boxes are moved, never rebuilt: a remount would
+   refetch every pane, wipe the agent's transcript and throw away the
+   reader's 30 MB parsed document. Both a divider drag and a reorder are
+   therefore transform/flex-grow only. */
+.wbcell{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;
+  overflow:hidden;position:relative;container-type:inline-size}
+body.split .wbcell{border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.barMin{display:none}
+body.split .barMin{display:inline-flex}
+.wbcell.lastopen .barMin{display:none !important}
+body.split .wbcell.lastopen.active{outline:none;box-shadow:none;border-color:var(--line)}
+/* A minimized pane: still mounted at its last width, out of sight behind the strip (app.js minimize) */
+.wbcell.min > :not(.wbstrip){visibility:hidden;position:absolute;top:0;bottom:0;left:0;width:var(--minw,600px);flex:none;pointer-events:none}
+.wbstrip{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:100%;padding:12px 0;border:0;background:none;
+  color:var(--dim);font-size:12px;font-weight:600;cursor:pointer;overflow:hidden}
+.wbstrip:hover{background:var(--sunk);color:var(--ink)}
+.wbstrip span{writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:calc(100% - 28px)}
+/* Three states, told apart by shape as well as colour so six strips read at a glance (13-11): amber filled "!" on a tinted strip = needs you,
+   a pulsing blue ring = working, a small grey ring = idle with nothing for you. Amber is the accent, the colour of the tab's attention badge. */
+.wbstrip i{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-sizing:border-box;border:1.5px solid var(--faint);background:transparent;opacity:.8}
+.wbstrip[data-s=run] i{width:11px;height:11px;border:2px solid var(--b);opacity:1;animation:wbstrip 1.4s ease-in-out infinite}
+.wbstrip[data-s=need]{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 3px 0 0 var(--accent);color:var(--ink)}
+.wbstrip[data-s=need]:hover{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+.wbstrip[data-s=need] i{width:15px;height:15px;border:0;background:var(--accent);opacity:1;display:grid;place-items:center}
+.wbstrip[data-s=need] i::after{content:"!";font:800 11px/1 var(--ui);color:var(--bg)}
+@keyframes wbstrip{50%{opacity:.35}}
+/* The selected cell must read at a glance on the dark palette ("i cant tell which window
+   is selected"): full accent border, an accent line across its bar, and the other bars' text stepped back. */
+body.split .wbcell.active{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in oklab,var(--accent) 45%,transparent);
+  outline:2px solid var(--accent);outline-offset:-2px}  /* 2 px, drawn over the border so the layout never shifts */
+body.split .wbcell.active > .panebar{box-shadow:inset 0 2px 0 var(--accent)}
+body.split .wbcell:not(.active) > .panebar{opacity:.62}
+body.split .wbcell:not(.active) > .panebar:hover{opacity:1}
+/* Lab › Runs folds: a chevron says they open (flex summaries lose the native marker) */
+details.runs-past > summary, details.runs-cat > summary{list-style:none}
+details.runs-past > summary::-webkit-details-marker, details.runs-cat > summary::-webkit-details-marker{display:none}
+details.runs-past > summary::before, details.runs-cat > summary::before{content:"▸";color:var(--faint);width:10px}
+details.runs-past[open] > summary::before, details.runs-cat[open] > summary::before{content:"▾"}
+.paneview{flex:1;min-height:0;overflow:auto;position:relative}
+.paneview.full{overflow:hidden}
+
+.wbdiv{flex:0 0 6px;align-self:stretch;position:relative;z-index:6;
+  background:transparent;touch-action:none;cursor:col-resize}
+.wbdiv::after{content:"";position:absolute;inset:0;margin:auto;border-radius:3px;
+  width:2px;height:34px;background:transparent;transition:background .12s}
+.wbdiv:hover::after,.wbdiv.on::after{background:var(--accent)}
+body.resizing{user-select:none}
+/* The resize arrow stays for the whole drag, also over the divider itself
+   (cursor:inherit used to hand it the body's auto: arrow or I-beam mid-drag). */
+body.resizing,body.resizing *{cursor:col-resize!important}
+
+/* reorder: the cell follows the pointer, and a single accent rule shows where
+   it will land. The dragged box keeps its transition off so it tracks 1:1. */
+.wbcell.moving{z-index:8;transition:none;
+  box-shadow:0 12px 34px rgb(0 0 0 / .3);border-color:var(--accent)}
+.wbcell.moving .paneview{pointer-events:none}
+.wbdrop{position:absolute;top:2px;bottom:2px;width:2px;border-radius:2px;
+  background:var(--accent);z-index:9;pointer-events:none}
+body.reordering{user-select:none}
+body.split .panebar.handle{cursor:grab;touch-action:none;
+  -webkit-user-drag:none;user-drag:none}
+body.reordering .panebar.handle{cursor:grabbing}
+/* an agent pane's bar is docked in its head row: the row is the handle too (app.js wireHeadReorder) */
+body.split .agentpane .agent-head:has(> .docked.handle){cursor:grab;touch-action:none}
+body.reordering .agentpane .agent-head:has(> .docked.handle){cursor:grabbing}
+
+/* ── the pane bar: one slim strip per cell, shown in splits and solo ── */
+.panebar{flex:0 0 auto;display:flex;align-items:center;gap:6px;height:27px;
+  padding:0 5px 0 7px;background:var(--panel);border-bottom:1px solid var(--line);
+  flex-wrap:nowrap;overflow:hidden}
+body.split .wbcell.active > .panebar{border-bottom-color:color-mix(in oklab,var(--accent) 50%,var(--line))}
+.panebar.soloBar{height:29px}
+.barTitle{font-weight:650;font-size:11.5px;letter-spacing:.02em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:46%}
+/* The stacked-pane switcher. Off everywhere except the phone block below,
+   where cells stop tiling and this becomes the only way between them; on a
+   wide screen the panes are side by side and stepping through them would be a
+   control that has not earned its place (DESIGN 4). */
+.barStack{display:none;align-items:center;gap:1px;flex:0 0 auto}
+.barStep{padding:0 7px;line-height:1.6;font-size:14px;border-color:transparent;
+  background:none;color:var(--dim)}
+.barStep:hover{color:var(--ink);border-color:var(--line)}
+.barStackN{font-family:var(--mono);font-size:10.5px;color:var(--faint);
+  min-width:26px;text-align:center}
+body.split .wbcell.pickable{outline:2px dashed var(--accent);outline-offset:-2px;cursor:copy}
+body.split .wbcell.pickable *{pointer-events:none}
+body.split .wbcell.picking{outline:2px solid var(--line);outline-offset:-2px}
+.barIcon{background:none;border:0;border-radius:5px;color:var(--faint);cursor:pointer;
+  font-size:11px;line-height:1;padding:4px 5px;min-width:22px;height:21px;
+  display:inline-flex;align-items:center;justify-content:center}
+.barIcon:hover{background:var(--sunk);color:var(--ink)}
+.barIcon[aria-pressed=true]{color:var(--accent)}
+
+/* ── menus ── */
+.wbmenu{position:fixed;z-index:90;min-width:212px;padding:5px;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 12px 34px rgb(0 0 0 / .22);max-height:82vh;overflow:auto}
+.wbmhead{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);
+  font-weight:700;padding:6px 8px 3px}
+.wbmsep{height:1px;background:var(--line);margin:4px 2px}
+.wbmitem{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;
+  border-radius:6px;padding:5px 8px;cursor:pointer;color:var(--ink);font-size:12px;
+  text-align:left}
+.wbmitem:hover{background:var(--sunk)}
+.wbmitem[disabled]{opacity:.42;cursor:default}
+.wbmitem[aria-checked=true]{color:var(--accent);font-weight:600}
+.wbmg{flex:0 0 17px;display:flex;align-items:center;justify-content:center;
+  color:var(--dim);font-size:11px}
+.wbmitem[aria-checked=true] .wbmg{color:var(--accent)}
+.wbmhint{font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+#pinBtn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.icon[disabled]{opacity:.38;cursor:default}
+.icon[disabled]:hover{border-color:var(--line);color:var(--dim)}
+
+/* ── GPU queue quiet hours (static/gpuq.js): pause/play, the clock and the guard, on the machine's card ── */
+.gq-group{display:inline-flex;gap:inherit}
+.gq-group[hidden]{display:none}
+.gq-btn.gq-paused{color:var(--yel);border-color:var(--yel)}
+.gq-btn.gq-on{color:var(--ink);background:var(--line)}
+.gq-btn.gq-trip{color:var(--loss);border-color:var(--loss)}
+.gq-sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;
+  justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 52px) 10px 10px}
+.gq-card{width:min(440px,100%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px 14px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:13.5px}
+.gq-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:15px}
+.gq-close{width:36px;height:36px;border:0;background:none;color:var(--dim);font-size:22px;cursor:pointer}
+.gq-row{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--hair)}
+.gq-k{flex:0 0 92px;color:var(--dim)}
+.gq-row.gq-warn{color:var(--yel)}
+.gq-row.gq-bad{color:var(--loss);font-weight:600}
+.gq-msg{margin-top:8px;color:var(--dim);font-size:12.5px;overflow-wrap:anywhere}
+.gq-acts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.gq-acts button{min-height:48px;border-radius:9px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);
+  font-size:15px;font-weight:600;cursor:pointer}
+.gq-acts .gq-stop{background:#d9534f;border-color:#d9534f;color:#fff}
+.gq-acts .gq-stop.gq-armed{background:#a52a2a;border-color:#a52a2a;outline:3px solid #f0a0a0}
+.gq-acts button:disabled{opacity:.5;cursor:default}
+.gq-modes{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.gq-m{min-height:36px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font-size:12.5px;font-weight:500;cursor:pointer}
+.gq-m.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Wave 4B Favorites-First Model Pill Popover (menus.js _modelPop) */
+.mp-pop{width:min(410px,calc(100vw - 16px));padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 42px rgb(0 0 0/.45)}
+.mp-head{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 4px;border-bottom:1px solid var(--hair,var(--line))}
+.mp-title{font-size:12px;font-weight:650;color:var(--ink)}
+.mp-cnt{font:11px var(--mono);color:var(--faint)}
+.mp-list{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow-y:auto}
+.mp-sec{padding:6px 6px 2px;font-size:10.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.mp-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--ink);transition:background .1s}
+.mp-row:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.mp-row.on{background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:600}
+.mp-chk{width:14px;flex:0 0 14px;color:var(--accent);font-weight:700;text-align:center}
+.mp-name{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-new{flex:0 0 auto;font-size:10.5px;color:var(--faint)}
+.mp-prov{flex:0 0 auto;padding:1px 6px;border-radius:5px;font:600 10px var(--mono);background:var(--sunk);color:var(--dim)}
+.mp-prov.prov-google{background:color-mix(in srgb,#4a9eff 16%,transparent);color:var(--prov-g)}
+.mp-prov.prov-anthropic{background:color-mix(in srgb,#d97757 16%,transparent);color:var(--prov-a)}
+.mp-prov.prov-openai{background:color-mix(in srgb,#10a37f 16%,transparent);color:var(--prov-o)}
+.mp-prov.prov-local{background:color-mix(in srgb,#a88bfa 16%,transparent);color:var(--prov-l)}
+.mp-star{appearance:none;border:0;background:none;padding:2px 4px;margin:-2px -4px -2px 0;font-size:15px;line-height:1;color:var(--faint);cursor:pointer;border-radius:6px}
+.mp-star:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.mp-star.on{color:var(--yel)}
+.mp-empty{padding:12px 6px;color:var(--dim);font-size:12px;text-align:center}
+.mp-eff{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px 2px;border-top:1px solid var(--hair,var(--line))}
+.mp-eff.dis{opacity:.45}
+.mp-eff-l{font-size:11.5px;font-weight:600;color:var(--dim)}
+.mp-segs{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--sunk);border:1px solid var(--line)}
+.mp-seg{appearance:none;border:0;background:none;min-width:46px;height:26px;padding:0 8px;border-radius:6px;font:600 11.5px var(--ui);color:var(--dim);cursor:pointer}
+.mp-seg:hover:not(:disabled){color:var(--ink)}
+.mp-seg.on{background:var(--accent);color:var(--on-acc)}
+.mp-seg:disabled{cursor:default}
+.mp-sws{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:5px;padding:6px 2px 2px;border-top:1px solid var(--hair,var(--line))}
+.mp-sw{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--dim);font:600 11.5px var(--ui);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.mp-sw:hover:not(:disabled){color:var(--ink);border-color:color-mix(in srgb,var(--ink) 24%,var(--line))}
+.mp-sw.on{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--sunk))}
+.mp-sw.dis{opacity:.48;cursor:default}
+.mp-sw-l{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.mp-sw-ico{display:inline-flex;flex:0 0 auto;opacity:.85}
+.mp-sw-pill{position:relative;flex:0 0 24px;width:24px;height:14px;border-radius:999px;background:color-mix(in srgb,var(--ink) 18%,transparent);transition:background .14s}
+.mp-sw-pill::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform .14s}
+.mp-sw.on .mp-sw-pill{background:var(--accent)}
+.mp-sw.on .mp-sw-pill::after{transform:translateX(10px)}
+.mp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--hair,var(--line))}
+.mp-toggle,.mp-cmd{appearance:none;border:0;background:none;padding:4px 6px;border-radius:6px;font:600 12px var(--ui);cursor:pointer}
+.mp-toggle{color:var(--accent)}
+.mp-toggle:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.mp-cmd{color:var(--dim);font-weight:500}
+.mp-cmd:hover{color:var(--ink);background:var(--sunk)}
+.mp-cmd.mp-danger:hover{color:var(--loss);background:color-mix(in srgb,var(--loss) 12%,transparent)}
+.mp-back{appearance:none;border:0;background:none;padding:2px 6px 2px 2px;border-radius:6px;font:600 12px var(--ui);color:var(--accent);cursor:pointer}
+.mp-back:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.mp-ctxchip{appearance:none;border:1px solid var(--line);background:var(--sunk);color:var(--dim);padding:2px 7px;border-radius:999px;font:500 10.5px var(--mono);cursor:pointer}
+.mp-ctxchip:hover,.mp-ctxchip.on{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.mp-more{display:flex;flex-direction:column;gap:8px;max-height:min(440px,60dvh);overflow-y:auto;padding:2px 2px 4px}
+.mp-stats{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);font:11px var(--mono);color:var(--dim)}
+.mp-kv{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px;flex-wrap:wrap}
+.mp-acval{font:600 11px var(--mono);color:var(--ink);margin-left:4px}
+.mp-acrow .agent-ac-wrap{margin-left:auto;gap:6px}
+.mp-acrow .agent-ac{width:110px;height:26px;padding:0 8px}
+.mp-acrow .agent-seg{height:24px;min-width:34px;font-size:11px}
+.mp-swgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mp-loopbox{display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:8px;background:var(--sunk);border:1px solid var(--line)}
+.mp-loopgoal{width:100%;resize:vertical;min-height:44px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:12px var(--ui)}
+.mp-acts{display:flex;flex-wrap:wrap;gap:5px;padding:0 2px}
+.mp-act{appearance:none;border:1px solid var(--line);background:var(--sunk);color:var(--dim);padding:5px 10px;border-radius:8px;font:550 11.5px var(--ui);cursor:pointer;transition:color .1s,border-color .1s,background .1s}
+.mp-act:hover:not(:disabled){color:var(--ink);border-color:color-mix(in srgb,var(--ink) 26%,var(--line));background:color-mix(in srgb,var(--ink) 6%,var(--sunk))}
+.mp-act:disabled{opacity:.42;cursor:default}
+.agent-endbtn{color:var(--dim)}
+.agent-endbtn:hover{color:var(--loss)!important;border-color:color-mix(in srgb,var(--loss) 45%,var(--line))!important}
+
+/* ── letters (static/letters.js): agents ask the owner for a ruling ── */
+.lt-btn{position:relative}
+.lt-btn.lt-unread{color:var(--ink)}
+.lt-badge{position:absolute;top:-5px;right:-6px;min-width:15px;height:15px;padding:0 4px;
+  border-radius:8px;background:#d93a2b;color:#fff;font:700 9.5px/15px system-ui,sans-serif;
+  text-align:center;pointer-events:none}
+.lt-menu{width:420px;max-width:calc(100vw - 12px);padding:4px}
+.lt-empty{padding:12px 10px;color:var(--faint);font-size:12px}
+.lt-row{padding:8px 8px 9px;border-radius:7px}
+.lt-row+.lt-row{border-top:1px solid var(--line);border-radius:0}
+.lt-row.lt-new .lt-from::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;
+  border-radius:50%;background:#d93a2b;vertical-align:1px}
+.lt-row.lt-busy{opacity:.45;pointer-events:none}
+.lt-head{display:flex;align-items:center;gap:8px}
+.lt-from{flex:1 1 auto;min-width:0;font-size:11px;font-weight:600;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-age{flex:0 0 auto;font-size:10px;color:var(--faint)}
+.lt-x{flex:0 0 auto;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:none;
+  color:var(--faint);font-size:16px;line-height:1;cursor:pointer}
+.lt-x:hover{background:var(--sunk);color:var(--ink)}
+.lt-q{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.lt-def{margin-top:2px;font-size:11px;color:var(--faint);overflow-wrap:anywhere}
+.lt-dec{margin-top:3px;padding-left:7px;border-left:2px solid var(--accent);font-size:11px;color:var(--dim);
+  overflow-wrap:anywhere}
+.lt-links{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.lt-link{padding:0;border:0;background:none;color:var(--b);font-size:11px;cursor:pointer;
+  text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-link:hover{text-decoration:underline}
+.lt-reply{display:flex;gap:6px;margin-top:7px}
+.lt-input{flex:1 1 auto;min-width:0;height:26px;padding:0 8px;border:1px solid var(--line);
+  border-radius:6px;background:var(--sunk);color:var(--ink);font-size:12px}
+.lt-input:focus{outline:none;border-color:var(--accent)}
+.lt-send{flex:0 0 auto;height:26px;padding:0 10px;border:1px solid var(--line);border-radius:6px;
+  background:none;color:var(--dim);font-size:11.5px;cursor:pointer}
+.lt-send:hover{border-color:var(--accent);color:var(--ink)}
+
+/* ── touch targets ───────────────────────────────────────────────────────
+   Mouse users see none of this — every rule below lives inside
+   (pointer: coarse), which a plain resized desktop window never matches.
+   Measured on the console at 390px: .icon buttons are 30×28, .barIcon is
+   22×21, .mini chips run ~20-25px tall, the agent composer's round Send/
+   Stop buttons are 26×26 — all short of the 44px touch guideline.
+
+   The fix grows the TAP area, not the chip: a transparent ::before,
+   absolutely positioned with a negative inset, extends the hit rectangle
+   around the visible control without adding a single visible pixel — a
+   mouse pointer and a screenshot both still see the old, small chip. This
+   is why it is ::before/padding rather than a bigger box: growing the box
+   would grow the border/background too, and the instrument-panel look is
+   the point.
+
+   `.panebar` is the one place that trick doesn't reach: it clips its own
+   overflow on purpose (so a long title or select ellipsizes inside a
+   fixed-height bar), and that clip would just cut a bleeding ::before off
+   at the bar's edge. Its icons — pin, theme, shell zoom, pop-out, close —
+   get a real, modest box increase instead, still touch-only. */
+@media (pointer:coarse){
+  /* A ::before that bleeds past its own button's edges still counts toward
+     that button's, and every unclipped ancestor's, scrollWidth — a phantom
+     11px of "content" nothing ever draws. Most rows/cards here have plain
+     visible overflow, so that bubbles all the way up to .paneview (measured:
+     up to 25px on Overview) and turns into a real, if tiny, sideways drag on
+     the whole pane — the exact regression PANE_CONTRACT calls out ("the page
+     body must never scroll sideways"), just self-inflicted by this fix.
+     .paneview never legitimately needs its OWN horizontal scroll — wide
+     content already scrolls inside its own .scroll/.tablewrap — so clipping
+     the axis here absorbs every overlay's bleed with nothing to lose. */
+  .paneview{overflow-x:hidden}
+  .icon, .mini, button.tag, button.chip{position:relative}
+  .icon::before{content:'';position:absolute;inset:-8px}
+  .mini::before{content:'';position:absolute;inset:-11px}
+  button.tag::before{content:'';position:absolute;inset:-10px}
+  /* smaller: chip buttons (a commit sha, an agent id) often sit 4-6px from
+     a sibling chip doing something else — a full -11px would make the two
+     hit zones overlap by more than the visible gap between them, so a tap
+     meant for one could land on the other. -8px still roughly doubles the
+     tappable area without that. */
+  button.chip::before{content:'';position:absolute;inset:-8px}
+  .panebar,.panebar.soloBar{height:44px}
+  .barIcon{min-width:40px;height:40px}
+}
+
+/* ── narrow cells ────────────────────────────────────────────────────────
+   Sized against the CELL, not the viewport, so a 420px popped-out progress
+   window and a 420px cell in a 4-up split behave the same. Panes set their
+   own grid tracks inline; a container query is the only thing that can
+   override that without editing ten panes. */
+@container (max-width:600px){
+  .pane{padding:11px}
+  /* minmax(0,1fr), not 1fr: a grid track's automatic minimum is its content's
+     min-content width, so one wide table or <pre> inside a card pushed the
+     single column to 540px and the whole pane scrolled sideways on a phone
+     (measured at 390x844). Zero as the floor lets the track be the cell's
+     width and hands the overflow back to .tablewrap / pre, which already
+     scroll on their own. */
+  .pane .grid{grid-template-columns:minmax(0,1fr)!important}
+  .card.pad,.pad{padding:11px 12px}
+  .md{max-width:none}
+}
+@container (max-width:430px){
+  .pane{padding:8px}
+  .card.pad,.pad{padding:9px 10px}
+  h2{margin-bottom:7px}
+}
+
+/* ── primitives panes share ── */
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);
+   margin:0 0 10px;font-weight:650}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:14px 16px}
+.muted{color:var(--dim)} .faint{color:var(--faint)} .mono{font-family:var(--mono)}
+.up{color:var(--gain)} .dn{color:var(--loss)}
+.row{display:flex;gap:11px;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:11px}
+.grow{flex:1} .scroll{overflow:auto}
+.grid{display:grid;gap:12px}
+input[type=text],input[type=search],textarea,select.f{padding:8px 11px;
+  background:var(--panel);border:1px solid var(--line);border-radius:7px;width:100%}
+.mini{font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel);cursor:pointer;color:var(--dim)}
+.mini:hover{border-color:var(--accent);color:var(--ink)}
+.mini[aria-pressed=true]{background:var(--accent);color:var(--on-acc);border-color:var(--accent)}
+.mini[data-wb=add],.mini[data-wb=edit-save]{color:var(--on-acc) !important}
+.tag{font-size:9.5px;font-weight:700;letter-spacing:.08em;padding:2px 7px;
+  border-radius:20px;border:1px solid currentColor;white-space:nowrap}
+.chip{font-size:10px;font-family:var(--mono);background:var(--sunk);
+  border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:var(--dim)}
+.note{border-left:3px solid var(--accent);padding:8px 12px;background:var(--sunk);
+  border-radius:0 7px 7px 0;font-size:12px;margin-bottom:12px}
+.warn{background:color-mix(in oklab,var(--loss) 12%,var(--panel));
+  border:1px solid color-mix(in oklab,var(--loss) 35%,var(--line));
+  border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:12px}
+.empty{padding:48px;text-align:center;color:var(--faint)}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th{text-align:right;font-size:10px;text-transform:uppercase;letter-spacing:.06em;
+   color:var(--faint);font-weight:650;padding:0 8px 7px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:5px 8px;border-top:1px solid var(--hair);text-align:right;white-space:nowrap}
+tr.canary td{color:var(--dim);font-style:italic}
+tr.canary td:first-child::after{content:" *";color:var(--faint);font-style:normal}
+svg{display:block;overflow:visible}
+
+/* ── zoom/pan surface: mouse only, no controls to hunt for ── */
+.zoomwrap{position:relative;overflow:hidden;background:var(--sunk);
+  border-radius:var(--r);cursor:grab;touch-action:none;user-select:none}
+.zoomwrap.dragging{cursor:grabbing}
+/* the native image drag has to be off here too, or it hijacks the first
+   pointermove and the pan freezes after one step */
+.zoomwrap > .zoomtarget{transform-origin:0 0;will-change:transform;
+  -webkit-user-drag:none;user-drag:none;
+  transition:transform .08s cubic-bezier(.2,.7,.3,1)}
+.zoomwrap img,.zoomwrap a{-webkit-user-drag:none;user-drag:none}
+.zoomwrap.dragging > .zoomtarget{transition:none}
+.zoomwrap img.zoomtarget{display:block;max-width:none}
+.zoomhud{position:absolute;right:9px;bottom:9px;display:flex;gap:5px;
+  align-items:center;background:color-mix(in oklab,var(--panel) 86%,transparent);
+  border:1px solid var(--line);border-radius:7px;padding:3px 7px;font-size:10.5px;
+  font-family:var(--mono);color:var(--dim);backdrop-filter:blur(6px)}
+
+/* ── markdown, for the playbook and every .md the workbench renders ── */
+.md{line-height:1.62;max-width:74ch}
+.md.wide{max-width:none}
+.md h1{font-size:22px;letter-spacing:-.02em;margin:0 0 2px}
+.md h2{font-size:16px;text-transform:none;letter-spacing:-.01em;color:var(--ink);
+  margin:26px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.md h3{font-size:13.5px;margin:20px 0 6px}
+.md h4{font-size:12.5px;margin:15px 0 4px;color:var(--dim)}
+.md p{margin:9px 0}
+.md ul,.md ol{margin:9px 0;padding-left:22px}
+.md li{margin:3px 0}
+.md code{font-family:var(--mono);font-size:.9em;background:var(--sunk);
+  padding:1px 5px;border-radius:4px;border:1px solid var(--hair)}
+.md pre{position:relative;background:var(--sunk);border:1px solid var(--line);border-radius:8px;
+  padding:11px 13px;overflow-x:auto;margin:11px 0}
+.md pre code{background:none;border:0;padding:0;font-size:11.5px;line-height:1.5}
+.md pre.wb-pre{padding:0;overflow:hidden}.md pre.wb-pre code{display:block;overflow-x:auto;padding:4px 13px 11px}
+.md pre .wb-copy{display:block;margin:6px 6px 0 auto;font:600 11px/1 var(--ui);padding:4px 8px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer;opacity:.88;user-select:none}
+.md pre .wb-copy:hover,.md pre .wb-copy[data-ok]{opacity:1;color:var(--ink);border-color:var(--accent)}
+.md blockquote{margin:11px 0;padding:7px 13px;border-left:3px solid var(--accent);
+  background:var(--sunk);border-radius:0 7px 7px 0;color:var(--dim)}
+/* the wrapper scrolls so a wide table never makes the page scroll sideways;
+   the table still wraps its prose first and only overflows when it truly
+   cannot fit. */
+.md .tablewrap{overflow-x:auto;max-width:100%;margin:12px 0}
+.md .tablewrap table{margin:0;min-width:100%}
+.md table{margin:12px 0;font-size:12px}
+.md th,.md td{padding-right:14px}
+.md th{text-align:left;border-bottom:1px solid var(--line);padding-bottom:6px}
+.md td{text-align:left}
+.md hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.md a{border-bottom:1px solid transparent}
+.md img{max-width:100%;max-height:min(55vh,520px);object-fit:contain;border-radius:7px}
+.agent-feed .md img,.agent-feed img{cursor:zoom-in}   /* double-click: fullscreen (agent.js) */
+/* a figure in a reply (WB.md files mode): clamped cleanly inline; double-click/tap opens fullscreen lightbox */
+.md img.wbfig{display:block;width:auto;max-width:100%;height:auto;max-height:52vh;object-fit:contain;margin:8px 0}
+.md td img.wbfig{max-height:180px}
+.agent-auto-figs{white-space:normal;margin-top:6px}
+.gist-figs{margin-top:2px}
+/* the lightbox (agent _zoom): a WB.zoomable surface (the Figures viewer's) filling the screen; a click outside the picture closes */
+.wb-lightbox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.86);cursor:zoom-out;box-sizing:border-box;
+  --lbt:max(16px,env(safe-area-inset-top));--lbr:max(16px,env(safe-area-inset-right));
+  --lbb:max(16px,env(safe-area-inset-bottom));--lbl:max(16px,env(safe-area-inset-left));
+  touch-action:none;overscroll-behavior:contain}
+.wb-lightbox .zoomwrap{position:absolute;top:var(--lbt);right:var(--lbr);bottom:var(--lbb);left:var(--lbl);margin:0;background:transparent;border-radius:0}
+.wb-lightbox .zoomwrap > img.zoomtarget{max-width:none;max-height:none;min-width:0;border-radius:6px;cursor:inherit}
+@media (max-width:700px){.wb-lightbox{--lbt:max(6px,env(safe-area-inset-top));--lbr:6px;--lbb:max(6px,env(safe-area-inset-bottom));--lbl:6px}}
+.md strong{font-weight:650}
+
+/* ── overlays ── */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  color:var(--ink);padding:0;max-width:96vw;max-height:96vh}
+dialog::backdrop{background:#000d}
+.dlgbar{display:flex;gap:9px;align-items:center;padding:9px 13px;
+  border-bottom:1px solid var(--line)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+  background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;
+  font-size:12px;z-index:80;opacity:0;transition:opacity .18s;pointer-events:none;
+  max-width:70vw}
+#toast.on{opacity:1}
+.spin{width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--accent);
+  border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+/* ══ Home ═══════════════════════════════════════════════════════════════
+   The console the workbench opens on: a status ribbon you read in one
+   glance, the projects as things you click rather than strings you pick, and
+   the widgets under them. Everything here is built from the tokens above —
+   no new hues. State is carried by the status pair (--gain/--loss), identity
+   by the categorical pair (--a/--b), and everything else is ink.           */
+.rlHd{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.rlCounts{flex:1 1 auto;display:flex;gap:14px;font-size:12.5px;color:var(--dim)}.rlCounts span{display:inline-flex;align-items:center;gap:5px}.rlCounts b{color:var(--ink);font-weight:650}.rlCounts .sw-glyph{display:inline-flex;width:15px;height:15px}.rlCounts svg{width:100%;height:100%;display:block}
+.rlHist{display:flex;gap:2px;align-items:center;flex-wrap:wrap}.rlHist i{display:block;width:5px;height:12px;border-radius:2px}.rlHist i.s{background:color-mix(in srgb,var(--gain) 55%,var(--bg))}.rlHist i.f{background:var(--loss)}.rlHist i.o{background:var(--faint)}
+.rlList{display:block;margin-bottom:10px;container-type:inline-size;min-width:0}.rlTr{border-bottom:1px solid var(--hair);min-width:0}
+.rlHead{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr) 76px;gap:10px;align-items:center;min-height:42px;min-width:0;cursor:pointer}.rlHead:hover .nm div{color:var(--gain)}
+.rlHead .nm{min-width:0;font-size:12.5px;font-weight:600;line-height:1.25;overflow:hidden}.rlHead .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rlHead .nm small{display:block;font-size:10.5px;font-weight:400;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rlHead .tk{position:relative;height:24px;min-width:0}.rlHead .tk::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background-image:repeating-linear-gradient(90deg,var(--line) 0 7px,transparent 7px 10px)}
+.rlHead .done{position:absolute;left:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:color-mix(in srgb,var(--gain) 68%,var(--bg));transition:width .9s cubic-bezier(.22,.8,.3,1)}
+.rlHead .eng{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;transition:left .9s cubic-bezier(.22,.8,.3,1)}.rlHead .eng .sw-glyph{display:block;width:18px;height:18px;background:var(--bg);border-radius:50%}.rlHead .eng svg{width:100%;height:100%;display:block}
+.rlHead .goal{position:absolute;right:0;top:50%;width:7px;height:7px;margin-top:-3.5px;border:1.5px solid var(--faint);border-radius:50%;background:var(--bg);box-sizing:border-box}
+.rlTr[data-st=stale] .done{background:color-mix(in srgb,var(--yel) 65%,var(--bg))}.rlTr[data-st=dead] .done{background:color-mix(in srgb,var(--loss) 65%,var(--bg))}.rlTr[data-st=queued] .tk::before{opacity:.6}
+.rlHead .e{font:10.5px var(--mono);color:var(--dim);text-align:right;white-space:nowrap}.rlHead .e small{display:block;color:var(--faint);font-size:9.5px}
+.rlDet:empty{display:none}.rlDet{padding:2px 0 10px}
+.sw-st-working{color:var(--gain)}.sw-st-stalled{color:var(--yel)}.sw-st-child{color:var(--dim)}.sw-st-dead{color:var(--loss)}
+@container (max-width:640px){.rlHead{grid-template-columns:minmax(0,1fr) auto;padding:6px 0;gap:2px 8px}.rlHead .nm{grid-column:1;grid-row:1}.rlHead .e{grid-column:2;grid-row:1}.rlHead .tk{grid-column:1/-1;grid-row:2}}
+
+/* The agent pane's tool-call switch. Machinery is hideable; the
+   conversation is not — but hiding it outright loses the fact that anything
+   happened at all, so a collapsed run leaves one chip behind (2026-09-02). */
+/* a quiet wake (agent/transcript.js _quietTurn) is hidden until the / menu's Show quiet wakes is on */
+.scroll:not(.showquiet) .quiet-wake{display:none !important}
+.scroll.showquiet .quiet-wake{opacity:.6}
+.scroll.notools .toolrow{display:none !important}
+.scroll.notools .trun-head{display:none !important}
+.scroll.notools .focus-machinery{display:none !important}
+/* ...but a quiet turn keeps its note, alone: with tool rows hidden it was the only
+   sign a long silent turn was alive (talk-midturn, 2026-10-05) */
+.scroll.notools .vibe.quiet{display:flex !important}
+.scroll.notools .vibe.quiet > :not(.vibe-quiet){display:none}
+.trun-head{display:none}
+.scroll.notools .trun-head:hover{color:var(--ink);border-color:var(--dim)}
+.trun-dot{width:6px;height:6px;border-radius:50%;background:var(--gain);flex:0 0 auto}
+.trun-chev{font-size:10px;color:var(--faint);transition:transform .12s}
+.trun-head[aria-expanded=true] .trun-chev{transform:rotate(180deg)}
+/* what the run is doing, and how it went */
+.trun-now{color:var(--ink);font-weight:600}
+.trun-head.busy .trun-dot{background:var(--dim);animation:ccblink 1s steps(2,start) infinite}
+.trun-head.bad .trun-dot{background:var(--loss)}
+.trun-head.bad .trun-n{color:var(--loss)}
+
+/* the working line: an animated mark, a word, the seconds */
+/* order keeps it visually last however the DOM shuffles under it */
+.agent-feed .vibe{gap:8px;align-items:center;padding:2px 3px;font-size:13.5px;order:9999}
+.vibe-mark{color:var(--cc-mode,#e8875e);font-size:15px;line-height:1;width:14px;
+  text-align:center;flex:0 0 auto}
+.vibe-word{color:var(--dim)}
+.vibe-secs{color:var(--faint);font-family:var(--mono);font-size:12px}
+/* a quiet turn says how long since its last text, and which tool it sits in (status.js _quietNote) */
+.vibe-quiet{color:var(--a);font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* queued messages: what they wait behind, and one tap to deliver now (composer.js _paintWaiting) */
+.agent-wait{display:flex;align-items:center;gap:8px;margin:3px 0 0;padding:0 2px 0 9px;font-size:13px;color:var(--dim)}
+.agent-wait-why{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){
+  .trun-head.busy .trun-dot{animation:none}
+}
+
+/* An attached image in the composer. The remove ✕ is disclosed on hover, so
+   three attachments are three thumbnails and no visible controls; on touch,
+   where there is no hover, it is always there. */
+.shot .shot-x{opacity:0;transition:opacity .12s}
+.shot:hover .shot-x,.shot .shot-x:focus-visible{opacity:1}
+.shot .shot-x:hover{color:var(--loss);border-color:var(--loss)}
+@media (pointer:coarse){.shot .shot-x{opacity:1}}
+
+/* ── agent pane: VS Code Claude Code parity ───────────────────────────
+   Numbers from workbench/reference/vscc-chat-spec.md (measured from the
+   extension's own stylesheet). Brand constants (#d97757 orange, #c6613f clay,
+   #faf9f5 ivory, #74c991/#c74e39/#e1c08d dots) are used INSIDE this pane only
+   — the recorded DESIGN.md §2 exception. */
+.agentpane{--agent-col:min(780px,100%)}   /* comfortable reading width; head aligns with feed & composer */
+.agentpane .agent-feed{max-width:var(--agent-col);margin:0 auto;width:100%}
+.agentpane .agent-head{width:100%;max-width:calc(var(--agent-col) + 14px);margin:0 auto;padding:0 13px 4px 1px;box-sizing:border-box}
+.agentpane .agent-jobs{flex:0 0 auto;position:relative;z-index:30;width:100%;height:0;margin:0 0 -7px}
+.agentpane .agent-jobs[hidden]{display:none}
+.phone-shell .agentpane .agent-jobs:not([hidden]){display:block}
+.agentpane .agent-feed{font-size:16px;line-height:1.58;gap:0;padding:6px 0 0}
+/* assistant text: no leading marker (gone 2026-09-01 — the dot and its 30px
+   indent bought nothing; user turns are boxed, so alternation reads on its
+   own). Where two assistant blocks meet — or a tool run sits between them,
+   hidden or not — a hairline keeps them apart. */
+.agentpane .agent-feed>.kind-text,.agentpane .agent-feed>.md.chat{position:relative;padding:8px 2px}
+.agentpane .agent-feed>.kind-text+.kind-text,.agentpane .agent-feed>.toolrow+.kind-text,
+.agentpane .agent-feed>.kind-thinking+.kind-text,.agentpane .agent-feed>.kind-text+.md.chat,
+.agentpane .agent-feed>.toolrow+.md.chat{border-top:1px solid var(--hair)}
+.agentpane .agent-feed>.kind-result:not(.keep){display:none}
+.md.chat{padding:1px 2px 3px}
+.agentpane .agent-feed>.kind-user,
+.agentpane .agent-feed>.kind-thinking,.agentpane .agent-feed>.kind-result{padding:8px 0}
+.agentpane .agent-feed>:first-child{padding-top:0}
+/* tool calls: the timeline rail */
+.agentpane .agent-feed>.toolrow{position:relative}
+.agentpane .agent-feed>.toolrow::before{content:"";position:absolute;left:3px;top:0;bottom:0;
+  width:1px;background:var(--hair);pointer-events:none}
+.agentpane .agent-feed>:not(.toolrow)+.toolrow::before,
+.agentpane .agent-feed>.toolrow:first-child::before{top:15px}
+.agentpane .agent-feed>.toolrow:has(+ :not(.toolrow))::before,
+.agentpane .agent-feed>.toolrow:last-child::before{bottom:calc(100% - 15px)}
+.agentpane .row.toolrow{position:relative;padding:5px 0 5px 18px;gap:0}
+.agentpane .row.toolrow>span:first-child{position:absolute;left:0;top:12px;width:7px;height:7px;margin:0}
+.cc-wait{animation:ccblink 1s steps(2,start) infinite}
+@keyframes ccblink{to{visibility:hidden}}
+/* assistant prose: the chat density */
+.md.chat{line-height:1.5}
+.md.chat p{margin:.1em 0 .2em;white-space:pre-wrap}
+.md.chat>:first-child,.md.chat .live-frozen:first-child>:first-child{margin-top:0}
+.md.chat code{font-size:.9em;padding:2px 4px;border-radius:3px}
+.md.chat pre{margin:8px 0;padding:8px;border-radius:4px;overflow-x:auto}
+.md.chat pre code{padding:0;font-size:inherit}
+.md.chat ul,.md.chat ol{margin:.2em 0;padding-inline-start:2em}
+.md.chat li{margin:0}
+.md.chat h1,.md.chat h2,.md.chat h3,.md.chat h4{margin:.6em 0 .2em}
+/* Agent pane ~15% larger typography (02-12): scaled in em so desktop (15px) and phone (18px) stay proportional without inflating non-agent panes. */
+.agentpane .md.chat{line-height:1.55}
+.agentpane .md.chat p{margin:.18em 0 .35em}
+.agentpane .md.chat li{margin:.12em 0}
+.agentpane .md.chat h1{font-size:1.6em;line-height:1.25}
+.agentpane .md.chat h2{font-size:1.25em;line-height:1.3}
+.agentpane .md.chat h3{font-size:1.08em;line-height:1.35}
+.agentpane .md.chat h4{font-size:.98em;line-height:1.4}
+.agentpane .md.chat pre{margin:9px 0;padding:9px 11px;border-radius:5px}
+.agentpane .md.chat pre code{font-size:.93em;line-height:1.5}
+.md.chat pre.wb-pre,.agentpane .md.chat pre.wb-pre{padding:0;overflow:hidden}
+.md.chat pre.wb-pre code{padding:4px 8px 8px}.agentpane .md.chat pre.wb-pre code{padding:4px 11px 9px}
+.agentpane .md.chat table{font-size:.95em}
+.agentpane .md.chat th{font-size:inherit}
+/* chat tables: a bordered grid with room to breathe (2026-09-02). The
+   workbench's global th is a dashboard header — 10px, uppercase, faint, right
+   aligned — which is wrong for prose a model wrote. Everything here is reset
+   explicitly for that reason. */
+.md.chat .tablewrap{margin:12px 0;border:1px solid var(--line);border-radius:8px;
+  overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;max-width:100%}
+.md.chat table{border-collapse:collapse;width:max-content;min-width:100%;margin:0;
+  font-size:13.5px;line-height:1.45;background:var(--panel)}
+.md.chat th{background:var(--sunk);color:var(--ink);font-weight:650;font-size:13px;
+  text-transform:none;letter-spacing:0;text-align:left;padding:8px 12px;
+  white-space:nowrap;border-bottom:1px solid var(--line)}
+.md.chat td{padding:8px 12px;text-align:left;color:var(--ink);vertical-align:top;
+  min-width:84px;max-width:360px;white-space:normal;overflow-wrap:break-word;border-top:1px solid var(--hair)}
+.md.chat tbody tr:first-child td{border-top:0}
+.md.chat th+th,.md.chat td+td{border-left:1px solid var(--hair)}
+.md.chat tbody tr:hover td{background:color-mix(in oklab,var(--sunk) 55%,transparent)}
+.md.chat table code{background:var(--sunk)}
+/* the composer floats over the feed */
+/* The scrim's height tracks the composer (set in JS): a fixed 150px let the
+   transcript show above a tall composer. */
+.agentpane .agent-scrim{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;
+  background:linear-gradient(to bottom,transparent 0,var(--agent-bg,var(--bg)) 55%)}
+/* The composer column is the FEED's column, to the pixel. It used to be inset
+   16px inside it, so between 680px and ~712px of pane the transcript stuck out
+   past the composer on both sides and text ran down the gutters (2026-09-01). */
+/* VS Code keeps the slider in its own gutter: the transcript and the composer
+   both stop short of it, so nothing runs under the scrollbar and the box is not
+   welded to it (2026-09-01). Both columns use the SAME box, or they stop being
+   centred on each other. */
+.agentpane .agent-dock{position:absolute;left:1px;right:13px;bottom:14px;z-index:20}
+/* Only an installed window has a home indicator sitting where the send button
+   is. Written HERE, after the rule it overrides, rather than up with the other
+   safe-area rules — same specificity, so source order is the only thing
+   deciding it, and putting it earlier silently did nothing. */
+@media (display-mode:standalone),(display-mode:fullscreen){
+  .agentpane .agent-dock{bottom:calc(14px + env(safe-area-inset-bottom))}
+}
+.agentpane .agent-dockin{max-width:var(--agent-col);margin:0 auto}
+/* usage-limit bar above the composer: one line, hairline, the accent only on
+   the button that does something */
+.agentpane .agent-limit{gap:6px;flex-wrap:nowrap;min-width:0;padding:4px 5px 4px 10px;margin-bottom:5px;
+  border:1px solid var(--line);border-radius:9px;background:var(--sunk);font-size:12px}
+.agentpane .agent-limit[hidden]{display:none}
+.agentpane .agent-limit-text{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agentpane .agent-limit-btn{flex:0 0 auto;font-size:12px;padding:2px 9px;border-radius:6px;
+  color:var(--accent);border-color:var(--accent);background:none}
+.agentpane .agent-limit[data-state=armed] .agent-limit-text{color:var(--ink)}
+.agentpane .agent-limit[data-state=armed] .agent-limit-btn{color:var(--dim);border-color:var(--line)}
+.agentpane .agent-composer{box-shadow:0 1px 2px #0000001a}
+/* focus ring: VS Code's is a bright, light orange hairline you cannot miss —
+   two 1px rings of the mode colour, then a soft halo. */
+.agentpane .agent-composer:focus-within{border-color:var(--cc-mode,#e8875e);
+  box-shadow:0 1px 2px #0000001a,0 0 0 1px var(--cc-mode,#e8875e),
+    0 0 0 4px color-mix(in srgb,var(--cc-mode,#e8875e) 16%,transparent)}
+.agentpane .agent-foot .mini{font-size:.85em;padding:2px 4px;border-radius:2px;color:var(--dim)}
+.agentpane .agent-foot .agent-usage,.agentpane .agent-foot .agent-ctx{font-size:12px;letter-spacing:.01em}
+.agentpane .agent-foot .mini:hover{background:var(--sunk);border-color:var(--line)}
+/* the running wheel: a light blue reads at 10px against both grounds, where
+   the brand orange sat too close to the composer's own ring (2026-09-01) */
+.agentpane .spin{border-top-color:#63b3ed}
+.agentpane .agent-head > :not(.agent-card):not(.grow):not(.agent-branch){flex-shrink:0}
+.agentpane .agent-head > .grow{min-width:0}
+
+/* the "/" command menu, above the composer */
+.agentpane .agent-dockin{position:relative}
+.agentpane .agent-menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;
+  max-height:60vh;overflow:auto;padding:6px;font-size:13px;box-shadow:0 6px 20px #0004}
+.agentpane .agent-menu-filter{width:100%;box-sizing:border-box;border:0;background:var(--sunk);
+  border-radius:5px;padding:6px 8px;font:inherit;color:var(--ink);outline:none;margin-bottom:2px}
+.agentpane .agent-menu-sec{color:var(--faint);font-size:11px;padding:8px 8px 3px}
+.agentpane .agent-menu-item{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:4px;cursor:pointer}
+.agentpane .agent-menu.kbd .agent-menu-item.sel{background:var(--sunk)}
+/* the pointer highlights only what is under it (:hover); the keyboard's own selection (.sel) shows while the keys drive the menu and clears at the first pointer move, so a row the pointer has left never stays lit */
+@media (hover:hover){.agentpane .agent-menu-item:hover{background:var(--sunk)}}
+.agentpane .agent-menu-item.dis{opacity:.45;cursor:default}
+.agentpane .agent-menu-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agentpane .agent-menu-hint{color:var(--dim);font-size:12px;flex:0 0 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agentpane .agent-menu-empty{padding:8px;font-size:12px}
+.agentpane .agent-menu-toggle{width:30px;height:16px;border-radius:8px;background:var(--line);position:relative;flex:0 0 auto;transition:background .12s}
+.agentpane .agent-menu-toggle .knob{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--panel);transition:left .12s}
+.agentpane .agent-menu-toggle.on{background:#d97757}
+.agentpane .agent-menu-toggle.on .knob{left:16px}
+/* ghost mode (panes/ghost.py): the ghost in the menu row and before the name, a violet switch and a
+   faintly violet composer while it is on, so an incognito chat never looks like a saved one */
+.agentpane .agent-menu-ico{display:inline-flex;vertical-align:-3px;margin-right:7px;color:var(--dim)}
+.agentpane .agent-menu-item.ghostrow .agent-menu-toggle.on{background:#8b7cf6}
+.agentpane .agent-menu-item.ghostrow .agent-menu-ico{color:var(--prov-l)}
+/* the "/" menu's zones (menus.js _cmdMenu; remade 2026-10-10): controls like the model popover's rows, tiles
+   for what is used, a More fold for the rest. A grid keeps the list flat: only tiles take a column. */
+.agentpane .agent-menu-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 6px;align-content:start}
+.agentpane .agent-menu-list>:not(.tile){grid-column:1/-1}
+.agentpane .agent-menu-item.ctl{min-height:36px;padding:3px 8px}
+.agentpane .agent-menu-item.ctl .agent-menu-hint{flex:0 0 auto;max-width:none}
+.agentpane .agent-menu-item.ctl .agent-eff,.agentpane .agent-menu-item.ctl .agent-segs{margin-left:0}
+/* goal loop (panes/agentloop.py): the goal field is a full-width row, the state line wraps, the two answers sit under it */
+.agentpane .agent-menu-item.agent-loop-field{display:block;cursor:default;padding:4px 8px}
+.agentpane .agent-menu-item.agent-loop-field:hover{background:transparent}
+.agentpane .agent-loop-goal{display:block;box-sizing:border-box;width:100%;min-height:64px;max-height:200px;resize:vertical;font:inherit;font-size:13px;
+  line-height:1.4;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.agentpane .agent-loop-goal:focus{outline:0;border-color:#d97757}
+.agentpane .agent-loop-min{width:52px;margin-left:4px;font:inherit;font-size:12px;line-height:1;padding:4px 6px;color:var(--ink);
+  background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.agentpane .agent-loop-min:focus{outline:0;border-color:#d97757}
+.agentpane .agent-menu-item.loopstate{flex-wrap:wrap;height:auto;cursor:default;font-size:12px;color:var(--dim)}
+.agentpane .agent-menu-item.loopstate .agent-menu-label{flex:1 1 100%;white-space:normal;line-height:1.35}
+.agentpane .agent-menu-item.loopstate.done{color:var(--ink)}
+.agentpane .agent-menu-item.loopstate.done .agent-menu-label{color:#d97757}
+.agentpane .agent-menu-item.loopstate .agent-segs{margin-left:0}
+.agentpane .agent-menu-item.loopstate .agent-loop-ans{min-width:0;padding:5px 10px;font-weight:600}
+.agentpane .agent-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 5px 3px 10px;border-radius:12px;background:var(--sunk);
+  color:var(--ink);font-size:12px;max-width:62%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.agentpane .agent-chip-chev{display:inline-flex;color:var(--faint)}
+.agentpane .agent-seg-ico{display:inline-flex;align-items:center;justify-content:center;min-width:30px;padding:5px 7px}
+.agentpane .agent-seg-ico svg{display:block}
+.agentpane .agent-menu-item.tile{border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:36px;gap:8px}
+.agentpane .agent-menu-item.tile .agent-menu-ico{margin-right:7px}
+.agentpane .agent-menu-item.tile.on{border-color:#d9775788;background:#d977570f}
+.agentpane .agent-menu.kbd .agent-menu-item.tile.sel{border-color:var(--dim)}
+@media (hover:hover){.agentpane .agent-menu-item.tile:hover{border-color:var(--dim)}}
+.agentpane .agent-menu-item.ctl .agent-menu-ico{color:var(--dim)}
+.agentpane .agent-menu-more{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;color:var(--dim);
+  font:inherit;font-size:12px;padding:8px 8px 4px;cursor:pointer;text-align:left}
+.agentpane .agent-menu-more:hover{color:var(--ink)}
+/* the filter stays hidden, and still takes the keys, until something is typed or Filter is pressed */
+.agentpane .agent-menu.nofilter .agent-menu-filter{position:absolute;width:1px;height:1px;min-height:0 !important;padding:0;margin:0;opacity:0;pointer-events:none}
+/* More, a level of its own: three tiles a row on the desktop. On any level a long tile name wraps instead of being cut */
+.agentpane .agent-menu.morelevel .agent-menu-list{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.agentpane .agent-menu-item.tile .agent-menu-label{display:flex;align-items:center;white-space:normal;line-height:1.2}
+.agentpane .agent-menu-item.tile .agent-menu-ico{flex:0 0 auto}
+.agentpane .agent-menu-morerow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.agentpane .agent-menu-morerow .agent-menu-more{width:auto}
+.agentpane .agent-menu-chev{display:inline-flex;transition:transform .12s}
+.agentpane .agent-menu-more.open .agent-menu-chev{transform:rotate(90deg)}
+.agentpane .agent-segs.off{opacity:.4}
+.agentpane .agent-ghostbadge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  padding:3px 5px;line-height:0;border:0;border-radius:10px;cursor:pointer;
+  background:color-mix(in srgb,#8b7cf6 22%,transparent);color:var(--prov-l)}
+.agentpane .agent-ghostbadge[hidden]{display:none}
+.agentpane .agent-laptopbadge{flex:0 0 auto;padding:1px 6px;border-radius:10px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;
+  background:color-mix(in srgb,var(--a) 20%,transparent);color:var(--a)}
+.agentpane .agent-laptopbadge[hidden]{display:none}
+.agentpane.ghostmode .agent-composer{border-color:color-mix(in srgb,#8b7cf6 55%,var(--line));
+  background:color-mix(in srgb,#8b7cf6 7%,var(--panel))}
+/* model + mode pills on the composer toolbar, and their popovers (VS Code CC 2026-09) */
+.agentpane .agent-foot .agent-pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;
+  border-radius:12px;font-size:12px;line-height:1;color:var(--ink);background:var(--sunk);border-color:transparent;flex:0 0 auto;
+  max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agentpane .agent-foot .agent-pill:hover{background:var(--line);border-color:transparent}
+.agentpane .agent-foot .agent-pill-model{max-width:250px}      /* model · effort · delegation level, and Home's chip (panes/homepane.py) */
+.agentpane .agent-foot .agent-pill-model[data-home="1"]::before{content:'Home';padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:650;line-height:16px;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+/* narrow cells, in three steps. First the words go: the model pill shows
+   one letter (F / O / S / H), the mode pill its icon. Then, only when even
+   that does not fit, the toolbar WRAPS the way VS Code CC does — row one
+   keeps the icons, the model pill and the counters drop to row two. Nothing
+   slides off the edge and nothing is hidden. */
+.agentpane .agent-dockin{container-type:inline-size}
+.agentpane .agent-foot{overflow:hidden;flex-wrap:nowrap}
+.agentpane .agent-foot .agent-pill{flex:0 0 auto;min-width:0}
+.agentpane .agent-foot .agent-pill-model .abbr{display:none;font-weight:650}
+.agentpane .agent-foot .agent-pill-model .eff{color:var(--dim);font-weight:500}
+.agentpane .agent-foot .agent-pill-model .abbr .eff{font-size:.78em}
+.agentpane .agent-foot .agent-usage,.agentpane .agent-foot .agent-ctx{white-space:nowrap}
+/* Minimal composer footer (08-12): hide ctx %, cache TTL and default Bypass clutter;
+   surface only tiny warning badges when ctx >= 85% or a non-bypass mode is active. */
+.agentpane .agent-foot .agent-cache,
+.agentpane .agent-foot .agent-ctx:not(.ctx-warn),
+.agentpane .agent-foot .agent-pill-mode:not(.mode-nonbypass){display:none}
+.agentpane .agent-foot .agent-ctx.ctx-warn{font-size:11px;padding:1px 7px;border-radius:999px;
+  background:color-mix(in srgb,var(--loss) 14%,transparent);color:var(--loss);font-weight:600}
+.agentpane .agent-foot .agent-pill-mode.mode-nonbypass{height:22px;padding:0 8px;font-size:11px;
+  border:1px solid color-mix(in srgb,var(--b) 45%,var(--line));color:var(--ink)}
+@container (max-width:560px){
+  .agentpane .agent-foot .agent-pill-model .full{display:none}
+  .agentpane .agent-foot .agent-pill-model .abbr{display:inline}
+  .agentpane .agent-foot .agent-pill{padding:0 8px}
+  .agentpane .agent-foot .agent-pill-model,
+  .agentpane .agent-foot .agent-pill-model:hover{min-width:28px;width:auto;height:28px;padding:0 8px;
+    justify-content:center;align-items:center;
+    border-radius:14px;border:1.5px solid #d97757;background:var(--sunk)}
+  .agentpane .agent-foot .agent-pill-model[data-provider=openai]{border-color:var(--b)}
+  .agentpane .agent-foot .agent-pill-model[data-provider=google]{border-color:var(--gain)}
+  .agentpane .agent-foot .agent-pill-mode>span:last-child{display:none}
+}
+.agentpane .agent-foot .agent-pill.danger{color:var(--loss)}
+.agentpane .agent-pill-ico{display:inline-flex;width:14px;height:14px;flex:0 0 auto}
+.agentpane .agent-pill-ico svg{display:block}
+.agentpane .agent-pop{position:absolute;bottom:calc(100% + 6px);z-index:31;width:min(430px,100%);max-height:70vh;overflow:auto;
+  padding:6px;font-size:13px;box-shadow:0 6px 20px #0004}
+.agentpane .agent-pop.left{left:0}
+.agentpane .agent-pop.right{right:0}
+.agentpane .agent-pop-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  color:var(--faint);font-size:12px;padding:6px 10px 4px}
+.agentpane .agent-pop-kbd{color:var(--faint);font-size:11px}
+.agentpane .agent-pop-kbd kbd{display:inline-block;font:inherit;font-size:10px;padding:0 4px;border:1px solid var(--line);
+  border-radius:3px;background:var(--sunk);color:var(--dim)}
+.agentpane .agent-pop-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;cursor:pointer}
+.agentpane .agent-pop-row:hover,.agentpane .agent-pop-row.sel{background:var(--sunk)}
+.agentpane .agent-pop-ico{display:inline-flex;width:16px;flex:0 0 auto;color:var(--dim);justify-content:center}
+.agentpane .agent-pop-txt{flex:1 1 auto;min-width:0}
+.agentpane .agent-pop-t{color:var(--ink);font-size:13px;line-height:1.35}
+.agentpane .agent-pop-d{color:var(--faint);font-size:12px;line-height:1.35;margin-top:1px}
+.agentpane .agent-pop-chk{display:inline-flex;flex:0 0 auto;color:var(--ink)}
+/* another provider's model: a new chat (menus.js _handoffAsk) */
+.agentpane .agent-pop-new .agent-pop-t{color:var(--dim)}
+.agentpane .agent-pop-ask{padding:4px 10px 10px;color:var(--ink);font-size:13px;line-height:1.45}
+.agentpane .agent-pop-go{margin:0 10px 8px;padding:6px 12px;font-size:13px;border-color:var(--accent);color:var(--ink)}
+.agentpane .agent-pop-sep{border-top:1px solid var(--line);margin:4px 2px}
+.agentpane .agent-pop-eff{cursor:default}
+.agentpane .agent-pop-eff:hover{background:none}
+.agentpane .agent-eff{display:flex;align-items:center;gap:7px;height:20px;padding:0 9px;border-radius:10px;
+  background:var(--sunk);margin-left:auto;flex:0 0 auto}
+.agentpane .agent-pop-row.sel .agent-eff,.agentpane .agent-pop-eff:hover .agent-eff{background:var(--line)}
+.agentpane .agent-eff i{display:block;width:6px;height:6px;border-radius:50%;background:var(--faint);cursor:pointer;
+  transition:width .1s,height .1s,background .1s}
+.agentpane .agent-eff i:hover{background:var(--dim)}
+.agentpane .agent-eff i.on{width:12px;height:12px;background:var(--ink)}
+.agentpane .agent-eff i.ultra{background:#a78bfa}
+.agentpane .agent-eff i.ultra.on{background:#8b5cf6;box-shadow:0 0 0 3px #8b5cf633}
+.agentpane .agent-eff.dis{opacity:.4}
+.agentpane .agent-segs{display:flex;align-items:center;gap:2px;margin-left:auto;flex:0 0 auto;padding:2px;
+  border-radius:12px;background:var(--sunk)}
+.agentpane .agent-seg{font:inherit;font-size:12px;line-height:1;min-width:26px;padding:5px 7px;border:0;border-radius:10px;
+  background:none;color:var(--dim);cursor:pointer}
+.agentpane .agent-seg:hover{color:var(--ink)}
+.agentpane .agent-seg.on{background:var(--line);color:var(--ink);font-weight:600}
+.agentpane .agent-eff.dis i{cursor:default}
+/* auto-compact: a slider in the effort track's pill, auto / off beside it (menus.js _compactTrack) */
+.agentpane .agent-ac-wrap{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
+.agentpane .agent-menu-item.ctl .agent-ac-wrap{margin-left:0}
+.agentpane .agent-ac{display:flex;align-items:center;width:128px;height:20px;padding:0 9px;border-radius:10px;
+  background:var(--sunk);flex:0 0 auto}
+.agentpane .agent-menu-item.sel .agent-ac,.agentpane .agent-menu-item:hover .agent-ac{background:var(--line)}
+.agentpane .agent-ac.off .agent-ac-range{opacity:.35}
+.agentpane .agent-ac.dis{opacity:.4}
+.agentpane .agent-ac-range{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:0;background:none;
+  cursor:pointer;outline:none}
+.agentpane .agent-ac-range:disabled{cursor:default}
+.agentpane .agent-ac-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:var(--faint)}
+.agentpane .agent-ac-range::-moz-range-track{height:2px;border-radius:1px;background:var(--faint)}
+.agentpane .agent-ac-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:12px;height:12px;
+  margin-top:-5px;border:0;border-radius:50%;background:var(--ink)}
+.agentpane .agent-ac-range::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--ink)}
+.agentpane .agent-ac-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--line)}
+/* the model list's groups and "Show older" (menus.js _pickGroups) */
+.agentpane .agent-pop-grphead{width:100%;border:0;background:none;font:inherit;font-size:12px;cursor:pointer;text-align:left;
+  border-radius:6px;padding:7px 10px 5px}
+.agentpane .agent-pop-grphead:hover{color:var(--ink);background:var(--sunk)}
+.agentpane .agent-pop-grpt{display:inline-flex;align-items:center;gap:6px}
+.agentpane .agent-pop-chev{display:inline-flex;transition:transform .12s}
+.agentpane .agent-pop-grphead.open .agent-pop-chev{transform:rotate(90deg)}
+.agentpane .agent-pop-grpn{font-size:11px;color:var(--faint)}
+.agentpane .agent-pop-grp[hidden]{display:none}
+.agentpane .agent-pop-older{display:block;width:100%;border:0;background:none;font:inherit;font-size:12px;color:var(--dim);
+  text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}
+.agentpane .agent-pop-older:hover{color:var(--ink);background:var(--sunk)}
+/* composite hosts (Lab, Knowledge): a tab strip over one sub-pane */
+.wb-host{display:flex;flex-direction:column;height:100%;min-height:0}
+.wb-tabs{display:flex;gap:2px;padding:6px 10px;border-bottom:1px solid var(--hair);flex:0 0 auto;overflow-x:auto}
+.wb-tab{font:inherit;font-size:12px;padding:3px 10px;border-radius:5px;border:0;background:none;color:var(--dim);cursor:pointer;white-space:nowrap}
+.wb-tab:hover{color:var(--ink)}
+.wb-tab[aria-selected=true]{background:var(--sunk);color:var(--ink)}
+.wb-tabhost{flex:1 1 auto;min-height:0;overflow:auto;position:relative}
+.wb-subroot{min-height:100%}
+.ops-ext{display:grid;gap:10px;padding:14px;max-width:760px}
+.ops-ext a{display:flex;flex-direction:column;gap:3px;padding:12px 14px;color:var(--ink);text-decoration:none}
+.ops-ext a:hover{border-color:var(--accent)}
+.wb-subroot.full{height:100%;min-height:0}
+
+/* "bring a file in from the machine" — the reader's + Open and the datasets
+   pane's + Add data are the same popover, so it lives here rather than in one
+   pane's own stylesheet (2026-09-02). */
+.wbrd-inbox{position:absolute;top:34px;left:8px;z-index:30;width:min(420px,calc(100% - 16px));
+  padding:8px;box-shadow:0 6px 20px #0004}
+.wbrd-inboxlist{display:flex;flex-direction:column;gap:1px;max-height:280px;overflow:auto}
+.wbrd-inboxrow{display:flex;gap:8px;align-items:baseline;justify-content:space-between;
+  text-align:left;width:100%;border-color:transparent;background:none;padding:4px 7px;
+  font-size:11.5px;cursor:pointer}
+.wbrd-inboxrow:hover{background:var(--sunk)}
+.wbrd-inboxrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+
+/* ── figure viewer ──
+   It opens INSIDE its panel and is promoted to the whole workbench on a
+   double-click. One node, two anchors: absolute in the pane, fixed on <body>.
+   Nothing else changes, so the zoom widget, the chevrons and the keyboard all
+   behave identically in both. */
+.figview{position:absolute; inset:0; z-index:30; background:var(--bg);
+  display:flex; flex-direction:column}
+.figview.big{position:fixed; z-index:70}
+.figview:not(.big) .dlgbar{padding:5px 8px}
+/* the panel's bar is a few hundred pixels wide: the badges are already on the
+   card behind it, the figure's name is not */
+.figview:not(.big) .dlgbar .chip{display:none}
+
+/* ── the compaction seam ──
+   One line saying what the fold cost, and the whole summary behind it. Reads
+   as a divider, behaves as a disclosure. */
+.cmp-head{display:flex; align-items:center; gap:8px; width:100%; margin:0;
+  padding:7px 2px; border:0; background:none; cursor:pointer; text-align:left;
+  font:inherit; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--faint)}
+.cmp-head:hover{color:var(--dim)}
+.cmp-head .trun-chev{font-size:9px; opacity:.85}
+/* the conclusions the summary dropped and the next message carried */
+.cmp-keep{display:flex; align-items:center; gap:6px; margin:-3px auto 4px; padding:6px 10px;
+  min-height:28px; border:0; background:none; cursor:pointer; font:inherit; font-size:11px;
+  color:var(--dim)}
+.cmp-keep-box{display:flex; flex-direction:column; align-items:center}
+.cmp-keep:hover{color:var(--ink)}
+.cmp-keep .trun-chev{font-size:9px; opacity:.85}
+.cmp-keep-list{align-self:stretch; margin:0 0 8px; padding:6px 10px 6px 26px; font-size:12px;
+  color:var(--dim); border-left:2px solid var(--line)}
+.cmp-keep-list li{margin:2px 0}
+.cmp-keep-list li p{margin:0}
+.cmp-keep-list li.cmp-keep-drift{list-style:circle; opacity:.75}   /* from earlier summaries */
+@media (pointer:coarse){.cmp-keep{min-height:40px}}
+/* an automatic turn (worker report, check-up, run wake, background task): one line, the
+   whole text on a click (transcript.js _autoRow) */
+.agent-auto{margin:4px 0; min-width:0}
+.agent-auto-head{display:flex;align-items:center;gap:6px;width:100%;min-width:0;margin:0;
+  padding:4px 6px;border:1px dashed var(--line);border-radius:6px;background:none;cursor:pointer;
+  text-align:left;font:inherit;font-size:13px;color:var(--dim)}
+.agent-auto-head:hover{color:var(--ink)}
+.agent-auto-head .trun-chev{flex:0 0 auto;font-size:9px;opacity:.85}
+.agent-auto-line{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent-auto-full{margin:4px 0 0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;
+  background:var(--sunk);color:var(--ink);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (pointer:coarse){.agent-auto-head{min-height:40px;font-size:15.5px}}
+
+/* Transcript rows are laid out lazily — off-screen ones are skipped and
+   stand at a 40px guess. `settling` suspends that: while the pane is putting
+   the reader back where they were, every row must report its real height or
+   the position is computed against a fiction. */
+.agent-feed > .lazyrow{content-visibility:auto; contain-intrinsic-size:auto 40px}
+.agent-feed.settling > .lazyrow{content-visibility:visible}
+
+/* one short reading a pane may put in its cell's title bar */
+.barNote{font-size:11px; color:var(--faint); padding:0 6px; white-space:nowrap;
+  cursor:default}
+
+/* ── Book (STUDY.md §5): contents left, page right; the contents page is the progress view ── */
+.book{display:grid;grid-template-columns:272px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;min-height:0;container-type:inline-size}
+.book-side{border-right:1px solid var(--line);padding:8px 0;min-height:0}
+.book-main{padding:12px 20px 24px;min-height:0;position:relative}  /* positioned, or KaTeX's absolute parts escape the scroll box and grow the host (two scrollbars, 2026-09-04) */
+.book-top{display:flex;align-items:baseline;gap:10px;padding:2px 12px 8px;font-size:11.5px;color:var(--dim)}
+.book-due{color:var(--ink);font-weight:600;font-size:13px}
+.book-ch{display:flex;align-items:center;gap:10px;padding:12px 12px 3px;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.book-bar{flex:1;height:2px;background:var(--line);border-radius:1px;overflow:hidden}
+.book-barfill{display:block;height:100%;background:var(--dim)}
+.book-pg{display:flex;align-items:baseline;gap:8px;width:100%;padding:3px 12px;border:0;border-radius:0;background:none;color:var(--dim);text-align:left;font:inherit;font-size:12.5px;line-height:1.35;cursor:pointer}
+.book-pg:hover{background:var(--sunk)}
+.book-pg[aria-selected=true]{color:var(--ink);background:var(--sunk)}
+.book-st{width:10px;flex:none;color:var(--faint)}
+.book-ttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-kind{font-size:10px}
+.book-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px;font-size:11px;color:var(--faint)}
+.book-back{display:none}
+.board-quiet{padding:24px}
+@container (max-width:640px){
+  .book{grid-template-columns:1fr}
+  .book[data-view=page] .book-side{display:none}
+  .book[data-view=contents] .book-main{display:none}
+  .book-back{display:inline-flex}
+  .book-rel{display:none}
+}
+
+/* ── Board (STUDY.md §5): the one thing the agent is showing, and the strip of what was ── */
+.wb-tabhost:has(> .board-view){display:flex;flex-direction:column;min-height:0}
+.board-view{flex:1;min-height:0;overflow:auto;padding:16px 20px}
+.board-view.md{max-width:none}
+.board-img{max-width:100%;max-height:100%;display:block}
+.board-frame{width:100%;height:100%;min-height:420px;border:0;background:#fff;border-radius:var(--r)}
+.board-strip{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+.board-strip:empty{display:none}
+.board-chip[aria-selected=true]{color:var(--ink);border-color:var(--dim)}
+.board-view{position:relative}
+.board-view:fullscreen{background:var(--bg);padding:28px 40px;overflow:auto}
+.board-view:fullscreen .board-frame{height:calc(100vh / var(--z) - 56px)}
+.board-view:fullscreen .zoomwrap{height:calc(100vh / var(--z) - 56px)}
+.board-view:fullscreen .board-img{max-height:none}
+.board-by{position:absolute;top:6px;right:12px;font-size:10px}
+
+/* KaTeX (2026-09-04): math inherits the text colour, so it follows the theme; a
+   touch larger than body text, which is how TeX is meant to sit in prose. */
+.md .katex { font-size: 1.25em; }
+.md .katex-display .katex { font-size: 1.4em; }
+.md .katex-display { margin: .6em 0; overflow-x: auto; overflow-y: hidden; }
+/* On the Board the math is read from a distance: twice the size (user, 2026-09-04). */
+.board-view.md .katex { font-size: 2.12em; }
+.board-view.md .katex-display .katex { font-size: 2.38em; }
+
+/* Courses (Board tab, 2026-09-04): the Book's bones; a course row, its bar with the days
+   left, and its units indented under it. The bar is the only mark; no new colours. */
+.courses-course{font-size:13px;color:var(--ink);padding-top:10px}
+.courses-pct{flex:none;font-size:11.5px;color:var(--dim)}
+.courses-hrs{flex:none;font-size:11px;color:var(--faint);margin-left:auto;padding-right:10px}
+.courses-barrow{display:flex;align-items:center;gap:10px;padding:0 12px 6px 12px}
+.courses-barrow .book-bar{flex:1}
+.courses-eta{flex:none;font-size:10.5px}
+.courses-unit{padding-left:18px}
+.courses-unit:disabled{cursor:default;color:var(--faint)}
+.courses-n{width:16px;flex:none;text-align:right;font-size:11px}
+
+/* Board host (2026-09-04, user: "look at all this unused board space it should scale to
+   the width"): the Board, the Book page and a unit's material fill the pane; the 74ch
+   reading cap stays for the chat only. */
+.wb-tabhost .md, .wb-tabhost .book-main.md, .wb-tabhost .board-view.md{max-width:none}
+.wb-tabhost .book-main{padding-right:28px}
+
+/* Courses: the unit list can be hidden; a unit's simulation unfolds in place under
+   the paragraph that names it; its figures show inline (2026-09-04). */
+.courses[data-side=hidden]{grid-template-columns:minmax(0,1fr)}
+.courses[data-side=hidden] .book-side{display:none}
+.courses-side{display:inline-flex}
+.courses-sim{margin:10px 0 16px}
+.courses-frame{min-height:520px;height:60vh}
+.courses-body img{display:block;max-width:min(100%,900px);margin:10px 0;border:1px solid var(--line)}
+.courses-body a[href^="#sim:"]{display:inline-block;padding:2px 9px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:12px}
+.courses-body a[href^="#sim:"][aria-expanded=true]{border-color:var(--dim);color:var(--ink)}
+.courses-body a[href^="#simboard:"]{font-size:11px;color:var(--faint);text-decoration:none;margin-left:2px}
+
+/* Usage & Provider Health pane (Wave 4B: clean dark-mode cards, 1-click Ping/Heal/Refresh) */
+.uph{padding:16px 20px 28px;max-width:1040px;margin:0 auto;box-sizing:border-box}
+.uph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.uph-title-wrap{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.uph-title{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink)}
+.uph-updated{font:11.5px var(--mono);color:var(--faint)}
+.uph-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.uph-card{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-sizing:border-box}
+.uph-card.st-timeout,.uph-card.st-auth{border-color:color-mix(in srgb,var(--loss) 48%,var(--line))}
+.uph-card.st-stale{border-color:color-mix(in srgb,var(--yel) 45%,var(--line))}
+.uph-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.uph-card-id{display:flex;align-items:center;gap:8px;min-width:0}
+.uph-name{font-size:15px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uph-plan{padding:2px 7px;border-radius:6px;background:var(--sunk);color:var(--dim);font:11px var(--mono);white-space:nowrap}
+.uph-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font:600 11px var(--ui);white-space:nowrap;background:var(--sunk);color:var(--dim)}
+.uph-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.uph-pill.st-healthy{color:var(--gain);background:color-mix(in srgb,var(--gain) 14%,transparent)}
+.uph-pill.st-stale{color:var(--yel);background:color-mix(in srgb,var(--yel) 15%,transparent)}
+.uph-pill.st-timeout,.uph-pill.st-auth{color:var(--loss);background:color-mix(in srgb,var(--loss) 15%,transparent)}
+.uph-bar{height:7px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.uph-bar i{display:block;height:100%;border-radius:999px;transition:width .25s ease}
+.uph-metrics{display:grid;grid-template-columns:1fr auto;gap:10px 14px}
+.uph-stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.uph-stat-resets{grid-column:1/-1;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.uph-resets{display:flex;flex-wrap:wrap;gap:4px 14px;font:600 12.5px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.uph-reset-item{white-space:nowrap}
+.uph-reset-item em{font-style:normal;color:var(--faint);font-weight:500}
+.uph-k{font-size:11px;color:var(--faint)}
+.uph-v{font:600 13.5px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uph-err{padding:7px 10px;border-radius:8px;background:color-mix(in srgb,var(--loss) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--loss) 35%,transparent);color:var(--loss);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.uph-note{padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;background:var(--sunk);color:var(--dim)}
+.uph-note.ok{color:var(--gain);background:color-mix(in srgb,var(--gain) 12%,var(--bg))}
+.uph-note.bad{color:var(--loss);background:color-mix(in srgb,var(--loss) 12%,var(--bg))}
+.uph-acts{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:2px;flex-wrap:wrap}
+.uph-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font:600 12px var(--ui);cursor:pointer;transition:background .12s,border-color .12s}
+.uph-btn:hover:not(:disabled){border-color:var(--dim);background:color-mix(in srgb,var(--ink) 8%,var(--sunk))}
+.uph-btn:disabled{opacity:.5;cursor:default}
+.uph-btn-heal{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 16%,var(--sunk));color:var(--accent)}
+.uph-btn-heal:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 26%,var(--sunk))}
+.uph-btn-ghost{background:transparent;color:var(--dim)}
+.uph-stuck{margin-top:20px;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--loss) 42%,var(--line))}
+.uph-stuck[hidden]{display:none}
+.uph-stuck-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.uph-stuck-list{display:flex;flex-direction:column;gap:8px}
+.uph-stuck-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);flex-wrap:wrap}
+.uph-stuck-main{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:5px}
+.uph-stuck-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.uph-stuck-acts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.uph-empty{padding:24px;text-align:center;color:var(--dim);font-size:13px}
+.uph-desk{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.uph-desk-l{display:inline-flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:600;color:var(--dim)}
+.uph-desk-acts{display:inline-flex;gap:6px}
+.uph-desk-btn{min-height:28px;padding:0 11px;font-size:12px}
+.uph-desk-btn.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--accent) 16%,var(--sunk))}
+@media (max-width:760px){
+  .uph{padding:12px 12px 24px}
+  .uph-grid{grid-template-columns:1fr;gap:12px}
+  .uph-metrics{grid-template-columns:1.4fr .85fr .85fr;gap:6px}
+  .uph-v{font-size:12px}
+  .uph-btn{min-height:40px;padding:0 14px;font-size:13px;flex:1 1 auto}
+  .uph-stuck-acts{width:100%}
+}
+
+/* the per-panel ping toggle (agent.js; user, 2026-09-05) — a dot, lit when on */
+.agent-ping{padding:4px 7px;line-height:1;color:var(--faint);font-size:9px}
+.agent-ping[aria-pressed=true]{color:var(--gain);border-color:var(--gain)}
+
+/* Stop, on a live run card (runs.js; user, 2026-09-05). Two clicks: the
+   second is the one that ends the process, and the button says so. */
+.runs-stop{padding:0 7px;line-height:1.5;font-size:10.5px;color:var(--dim)}
+.runs-stop.armed,.ops-restart.armed,.ops-wstop.armed{color:#fff;background:var(--loss);border-color:var(--loss)}
+
+/* Phone: the meters lose to the nav (user, 2026-09-05: "on mobile page isnt
+   navigable top bar is progress bars only"). Five meter strips cannot share a
+   390px header with six destinations, and the header is how you get anywhere,
+   so below 760px the meters go entirely — they live in Ops › Usage and Board ›
+   Time, which is where you read them properly anyway. */
+/* ── the nav gets its own row before it starts losing destinations ────────
+   Measured by walking the width down: below 1100px the header cannot hold the
+   home button, the meters, the four window controls AND six destinations, so
+   destinations fall off the right edge — Ops at 1000px, Board and Ops at 900,
+   and FOUR of the six by 780. Silently: there is no scrollbar on a phone, no
+   hover to discover one, and the header just looks like it ends.
+
+   This was never a phone bug. It was found on a phone ("i have no access to
+   the other panes now only agent chat") and fixed at 760px first, which left
+   a tablet, a pop-out and a half-screen browser window still broken.
+
+   Shrinking the labels to fit was the alternative and it is the wrong trade:
+   it would undo the type pass that exists because this was unreadable at 30cm.
+   Vertical space is the cheap resource here; reachability and legibility are
+   not. Row one keeps the home button and the controls, row two holds all six
+   destinations — nothing hidden, nothing shrunk. Costs 25px. */
+@media (max-width:1080px){
+  header{flex-wrap:wrap;height:auto;
+         min-height:calc(46px + env(safe-area-inset-top));padding-bottom:5px}
+  nav{margin-left:0;order:2;flex:1 1 100%;min-width:0;
+      overflow:visible;display:flex;flex-wrap:wrap;gap:4px}
+  nav button{flex:0 1 auto}
+}
+
+@media (max-width:760px){
+  #quotaBars{display:none}
+  /* A phone shows one pane AT A TIME, which is not the same as one pane.
+     Cells STACK instead of tiling: each open pane is full width, and the ‹ n/N ›
+     in its bar moves between them.
+
+     The rule here used to hide `+` outright and call that "a phone shows one
+     pane". It only hid the door. The layout underneath is one horizontal row
+     of cells, so the moment a second cell existed by any other route — a saved
+     layout, a ?split= URL, the keyboard — a phone got two 195px columns with
+     the second one clipped off the screen edge. Measured at 390px on
+     2026-09-06 after the user: "i still cant do shit on phone, cant even open
+     a second panel".
+
+     The window menu, pop-out and pin do describe a strip that cannot exist at
+     this width, and they stay gone. */
+  #winBtn,#popBtn,#pinBtn{display:none}
+  /* Keeps the safe-area insets from the base rule — a flat `padding:0 8px`
+     here would silently undo them, which is the whole reason they are written
+     as max() rather than as a separate rule. */
+  header{gap:8px;padding-left:max(8px,env(safe-area-inset-left));
+         padding-right:max(8px,env(safe-area-inset-right))}
+  /* THE NAV GETS ITS OWN ROW. Six destinations need 328px; beside the home
+     button, `+` and the theme toggle there are 257px, so Board and Ops sat off
+     the right edge — the user, bluntly: "i have no access to the other panes
+     now only agent chat".
+
+     The version before this let the strip scroll and faded the cut edge. It
+     was reachable and nobody could tell, which is the same as unreachable: a
+     phone gives you no scrollbar to notice and no hover to discover one.
+
+     Shrinking the labels to fit was the other option and it is the wrong one —
+     it would undo the type pass immediately above, which exists because this
+     console was unreadable at 30cm. Vertical space is the cheap resource on a
+     844px screen; legibility and reachability are not. So: row one is the home
+     button and the two controls, row two is all six destinations, nothing
+     hidden and nothing shrunk. The rule itself lives in the 1080px block above,
+     because this is not a phone problem — it starts long before a phone. */
+  nav{margin-left:0}
+  nav button{padding:6px 10px;flex:0 0 auto}
+  body.split #main > .wbdiv{display:none}
+  body.split .wbcell{display:none;flex:1 1 100% !important;border-radius:0}
+  body.split .wbcell.active{display:flex}
+  /* Belt and braces: if no cell carries .active (a restored layout pointing
+     past the end of the list), show the first rather than a blank screen. */
+  body.split #main:not(:has(> .wbcell.active)) > .wbcell:first-of-type{display:flex}
+  .barStack{display:inline-flex}
+  /* What the bar keeps at 390px: which pane you are on, how to reach the
+     others, and how to close this one. "connect" wires one pane to another's
+     project — a relationship between panes you cannot see side by side here —
+     and pop-out asks for a second OS window. Neither earns 44px (DESIGN 4).
+     The role picker STAYS: it is what turns an agent cell into the teacher,
+     and the agent is the pane worth having on a phone at all. */
+  .panebar .barFollow,.panebar .barPop{display:none}
+  /* The composer has to stay ONE row. It wraps rather than overflowing (that
+     rule earned its place when growing chips pushed send off the right edge),
+     but a send button alone on a second line costs 50px of screen and reads as
+     broken. The cache-state chip goes first: "cold"/"warm" is diagnostic, it
+     is never acted on, and the same fact is in the cell's bar note. */
+  .agent-foot .agent-cache{display:none}
+  /* And the thing that actually wrapped was the SPACER, not the controls:
+     they total 285px of 390. With flex-wrap on, a flex:auto spacer claims a
+     line of its own instead of collapsing. Zero basis makes it the flexible
+     gap it was always meant to be. */
+  .agent-foot > .grow{flex:1 1 0;min-width:0}
+
+  /* ── type, which is the actual reason the phone was unreadable ──────────
+     Measured on the real 8390 URL at 390px: 109 of 121 visible text nodes
+     under 14px, 89 under 12px, 20 of them at 9px, the commonest size 10px.
+     That is a console designed for a monitor at arm's length being read at
+     30cm, and "i still cant see shit on the phone" is the correct review.
+
+     Why this is a zoom and not a type scale, which is what it should be: the
+     pane JS sets 287 font sizes as INLINE px. No stylesheet rule can reach a
+     single one of them, which is why every layout fix so far left the text
+     exactly as small as it was. `zoom` is the one lever that scales inline px,
+     and it is a real layout scale rather than a transform, so nothing blurs
+     and nothing overlaps — the pane simply lays out in ~300 effective px,
+     which is narrower than the container queries here already assume.
+
+     The honest version of this fix is those 287 inline sizes becoming classes
+     and a real phone type scale on top. That is a refactor, not a media query,
+     and it should happen; until it does, this is legible instead of not. */
+  .paneview{zoom:1.3}
+
+  /* Contrast, the other half. --faint measures 3.5:1 against the dark
+     background — fine as a hierarchy cue on a monitor, under the 4.5:1 body
+     text needs, and hopeless on a phone in daylight. Both selectors are
+     written out because the theme sets these under :root:not([data-theme=light]),
+     which a bare :root here would lose to on specificity. */
+  :root:not([data-theme=light]),:root[data-theme=dark]{--faint:#9a9a9a;--dim:#bdbdbd}
+  :root[data-theme=light]{--faint:#6b6b6b;--dim:#4a4a4a}
+}
+
+/* Touch, second pass (2026-09-06). The user, flatly: "its all unusable on
+   mobile". Measured with elementFromPoint at the corners of a 44px box rather
+   than by reading getBoundingClientRect — which is what the first pass got
+   wrong, since the invisible ::before below does not show up in a rect. What
+   it found: the tab strips that ARE the navigation inside Lab, Ops and Board
+   (.wb-tab) score 0 of 4 corners, because they were added on 2026-09-01 and
+   never joined the touch rules; the Board's history chips score 0 of 4 too.
+   A 25px tab is the main way to move around a host pane on a phone.
+
+   Tabs grow for real rather than by an invisible overlay: a bigger tab on
+   touch is correct, not a compromise, and the strip already scrolls so the
+   extra width costs nothing. Chips keep the invisible trick — they sit in a
+   dense row where real growth would reflow the strip. */
+@media (pointer:coarse){
+  .wb-tabs{gap:4px;padding:8px 10px}
+  .wb-tab{padding:11px 14px;font-size:13px}
+  /* NOT an invisible overlay in a dense strip. Extending every chip by 11px
+     makes neighbours' hit areas overlap, and a corner then resolves to the
+     chip NEXT to the one you aimed at — measured, and worse than the small
+     target it replaced. Where things sit shoulder to shoulder, give them real
+     room instead. */
+  .board-strip{gap:10px;padding:12px}
+  .board-chip{padding:9px 11px;font-size:11px}
+  .agent-head{gap:10px !important;padding:4px 0}
+  .agent-foot{gap:10px !important;padding:9px 7px !important}
+  /* And the blunt one, which is the right trade now that the user has called
+     the whole thing unusable: on touch a .mini chip GROWS. The original design
+     kept it small and bled an invisible hit area around it, to protect the
+     instrument-panel look — but that look is a desktop concern, this rule is
+     touch-only, and a 21px chip is a 21px chip no matter what an overlay
+     claims. .mini is most of the small controls in the console: the reader's
+     page and zoom bar, the agent composer, Lab's filters. */
+  /* !important, deliberately: several panes set padding INLINE on their own
+     chips (agent.js, reader.js), and an inline style beats a stylesheet. This
+     rule lives inside a touch-only media query, so it overrides nothing a
+     mouse user will ever see. */
+  .mini{padding:9px 12px !important;font-size:12.5px !important;line-height:1.25}
+  .wbrd-bar{gap:10px;flex-wrap:wrap}
+  /* the composer's round send/stop and its pills carry a fixed size inline,
+     which padding cannot grow — give them a floor instead. The agent pane is
+     56% of measured attention; it is the one that has to work with a thumb. */
+  /* Specificity: the base rules are `.agentpane .agent-foot .mini` (0,3,0), so
+     a bare `.mini` never reaches them — hence the full selector here. */
+  .agentpane .agent-foot .mini,
+  .agentpane .agent-foot .agent-pill{min-height:34px;padding:6px 10px !important;
+    font-size:12px !important;height:auto !important}
+  /* ...and the row must WRAP once its chips are thumb-sized, or the send
+     button — the one control that matters — is pushed off the right edge.
+     Measured: it was, the moment the chips grew. */
+  .agentpane .agent-foot{flex-wrap:wrap;row-gap:8px}
+}
+.ops-phone-btn.on{color:#fff;background:var(--a);border-color:var(--a)}
+
+/* ── study correctness cue (Pavlovian reward, mtsi9jiogow) ── */
+.study-cue-banner {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 9999;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--gain);
+  color: var(--gain);
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 0 10px rgba(116, 201, 145, 0.25);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+}
+.study-cue-banner.cue-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.cue-pulse {
+  animation: cue-border-pulse 1.2s ease-out;
+}
+@keyframes cue-border-pulse {
+  0% { box-shadow: inset 0 0 0 2px var(--gain); }
+  50% { box-shadow: inset 0 0 0 2px var(--gain), 0 0 12px rgba(116, 201, 145, 0.3); }
+  100% { box-shadow: inset 0 0 0 0 transparent; }
+}
+.study-sound-btn {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.8;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+.study-sound-btn:hover {
+  opacity: 1;
+}
+
+/* Agent replies fold to their **Gist:** line (panes/agent.js _gist) */
+.agent-rm{display:none;position:absolute;top:5px;right:0;padding:3px;line-height:0;border:0;background:none;color:var(--dim);border-radius:5px}
+.agent-removing .agent-rm:not([hidden]){display:block}
+.agent-removing div:has(> .agent-rm:not([hidden])){padding-right:26px}
+.agent-rm:hover{color:var(--ink);background:var(--sunk)}.agent-rm.on{color:var(--accent)}
+@media (pointer:coarse){.agent-rm{top:2px;padding:9px}.agent-removing div:has(> .agent-rm:not([hidden])){padding-right:34px}}
+/* The reply line: his words above a reply to something older (static/panes/agent/replyline.js) */
+/* His message: a yellow line on the right, the agent's green one's weight (The owner's Pass, 04-11, analysis/his-message-designs) */
+.agent-user:not(.agent-auto){display:block;box-sizing:border-box;width:fit-content;max-width:82%;margin:14px 0 14px auto;padding:1px 13px 1px 0;border-right:2px solid var(--yel);white-space:pre-wrap;color:var(--ink)}
+.agent-user:not(.agent-auto)>.reply-line{width:fit-content;margin-left:auto}
+/* Who sent it and from which device (sender.py, 17-11): the line wears the person's colour, a dot and the label above the words; the label is text-weight, the colour is only the mark. */
+.agent-user[data-who]:not(.agent-auto){border-right-color:var(--who);background:linear-gradient(to left,color-mix(in srgb,var(--who) 9%,transparent),transparent 70%);border-radius:0 4px 4px 0}
+.agent-user[data-who="0"]{--who:var(--who-0)}.agent-user[data-who="1"]{--who:var(--who-1)}.agent-user[data-who="2"]{--who:var(--who-2)}.agent-user[data-who="3"]{--who:var(--who-3)}.agent-user[data-who="4"]{--who:var(--who-4)}
+.agent-user-meta{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:2px 9px;margin:0 0 2px}
+.who-chip{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;margin:0;font:500 12px var(--ui);letter-spacing:.01em;color:var(--dim);white-space:nowrap}
+.who-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--who,var(--yel));flex:0 0 auto}
+.who-chip .who-dev{color:var(--faint)}
+/* Lowkey timestamps next to human and agent messages (transcript.js _msgTs): tabular mono, muted until hover. */
+.msg-ts{font:400 10.5px/1.2 var(--mono);font-variant-numeric:tabular-nums;color:var(--faint);opacity:.85;white-space:nowrap;user-select:none;letter-spacing:.01em;transition:opacity .15s,color .15s}
+.msg-ts-agent{display:inline-block;vertical-align:middle;margin:3px 10px 4px 2px}
+.gist-fold>.msg-ts-agent{margin-left:15px}
+.gist-more[aria-expanded="true"]~.msg-ts-agent,.qc-ask:not(.qc-live):has(>.gist-more[aria-expanded="true"])~.msg-ts-agent{margin-left:2px}
+.gist-fold:has(>.msg-ts-agent) div.gist-line{margin-bottom:4px}
+.msg-ts-agent+.reply-foot{margin:2px 0 4px;vertical-align:middle}
+.agent-user:hover .msg-ts,.kind-text:hover>.msg-ts,.kind-text:hover>.md.chat>.msg-ts,.md.chat:hover>.msg-ts,.msg-ts:hover{opacity:1;color:var(--dim)}
+.report-said-where{display:block;font-size:12px;color:var(--faint);text-decoration:none;margin-bottom:2px}
+.report-said-where:hover{color:var(--dim);text-decoration:underline}
+.reply-line{display:flex;align-items:center;gap:6px;max-width:100%;margin:0 0 3px;padding:1px 6px 1px 0;border:0;border-radius:5px;background:none;color:var(--dim);font:inherit;font-size:13.5px;line-height:1.4;text-align:left;cursor:pointer}
+.reply-line:hover{color:var(--ink);background:var(--sunk)}
+.reply-line svg{width:13px;height:13px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.reply-line span{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.reply-line b{flex:0 0 auto;font-weight:500;color:var(--faint);white-space:nowrap}
+.reply-quote{margin:2px 0 6px 19px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:var(--ink);font-size:15px;white-space:pre-wrap}
+.reply-chip{display:block;margin:3px 0 0 auto;height:19px;padding:0 5px;border:0;border-radius:5px;background:none;color:var(--dim);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.reply-chip:hover{background:var(--panel);color:var(--ink)}
+.reply-back{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 8px);height:26px;padding:0 11px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+.reply-back:hover{border-color:var(--dim)}
+.reply-flash{animation:reply-flash 1.2s ease-out}
+@keyframes reply-flash{0%{background:color-mix(in srgb,var(--accent) 34%,transparent)}100%{background:transparent}}
+/* His reply: at the foot of an opened message, and what it answers over the composer until he sends */
+.reply-foot{display:none;align-items:center;gap:5px;margin:6px 0 2px;padding:2px 6px 2px 2px;border:0;background:none;color:var(--dim);font:inherit;font-size:13.5px;cursor:pointer}
+.reply-foot:hover{color:var(--ink)}
+.reply-open>.reply-foot,.gist-more[aria-expanded="true"]~.reply-foot,.qc-ask:not(.qc-live):has(>.gist-more[aria-expanded="true"])~.reply-foot{display:inline-flex}
+.reply-foot svg,.reply-armed svg{width:14px;height:14px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.reply-armed{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;box-sizing:border-box;height:28px;margin:0 0 8px;padding:0 2px 0 9px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font-size:13.5px}
+.reply-armed span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.reply-armed button{flex:0 0 auto;min-width:0;min-height:0;height:22px;padding:0 7px;border:0;border-radius:11px;background:none;color:var(--dim);font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.reply-armed button:hover{color:var(--ink)}
+@media (pointer:coarse){.reply-line{min-height:30px;font-size:13px}.reply-chip{height:26px;font-size:12.5px}.reply-foot{min-height:32px;font-size:13px}.reply-armed{height:32px;border-radius:16px;font-size:13px}.reply-armed button{height:30px;padding:0 10px;font-size:16px}}
+.gist-fold div.gist-line{border-left:2px solid var(--gain);padding:1px 0 1px 13px;margin:4px 0 12px}
+.gist-fold div.gist-line p:first-child{margin-top:0}.gist-fold div.gist-line p:last-child{margin-bottom:0}
+.gist-fold div.gist-more{cursor:pointer;transition:background .15s}
+.gist-fold div.gist-more:hover{background:color-mix(in srgb,var(--gain) 8%,transparent)}
+.gist-fold div.gist-more:focus-visible{outline:2px solid var(--gain);outline-offset:2px}
+/* A pane that has not remounted yet still draws the old button: an open agent pane takes new code only when the owner looks away (app.js liveCheck), while this
+   sheet swaps at once. It keeps its old look until then, or the sheet restyles the word "details" as the gist ("it sucks"). */
+.gist-fold button.gist-more{display:inline-flex;align-items:center;gap:7px;margin:4px 0 8px;
+  padding:4px 12px 4px 14px;cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.02em;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:999px;
+  transition:background .15s,border-color .15s,box-shadow .15s}
+.gist-fold button.gist-more::after{content:"";width:6px;height:6px;margin-top:-3px;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(45deg);transition:transform .2s ease}
+.gist-fold button.gist-more[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:3px}
+.gist-fold button.gist-more:hover{background:color-mix(in srgb,var(--accent) 20%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 60%,transparent);
+  box-shadow:0 1px 6px color-mix(in srgb,var(--accent) 25%,transparent)}
+.gist-fold button.gist-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the turn's earlier text blocks, folded under its last reply's gist */
+.gist-hid{display:none !important}
+.gist-fold .gist-pre{margin-bottom:6px;animation:gistIn .18s ease-out}
+/* a reply still streaming: one pill until it lands and folds (agent.js _syncLive) */
+.live-folded:not(.live-open)>*{display:none}
+.live-folded::before{content:"writing… · " attr(data-words) " words";display:inline-block;
+  margin:2px 0 4px;padding:4px 14px;border-radius:999px;font-size:13.5px;font-weight:600;
+  cursor:pointer;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);animation:livePulse 1.6s ease-in-out infinite}
+.live-folded:not([data-words])::before{content:"writing…"}
+.live-folded.live-open::before{content:"hide live text";animation:none}
+@keyframes livePulse{50%{opacity:.55}}
+/* inline live thinking / working pill: shown whenever running with no writing pill (status.js, streaming.js) */
+.agent-feed .live-think-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:2px 0;order:9998}
+.agent-feed .live-think-row[hidden]{display:none !important}
+.live-think-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;margin:2px 0 4px;
+  padding:4px 13px;border-radius:999px;font-size:13.5px;font-weight:600;line-height:1.3;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);cursor:default;
+  animation:livePulse 1.6s ease-in-out infinite}
+.live-think-pill[data-expandable="1"]{cursor:pointer}
+.live-think-pill[aria-expanded="true"]{animation:none}
+.live-think-pill[data-phase="waiting"]{color:var(--loss);background:color-mix(in srgb,var(--loss) 12%,transparent);
+  border-color:color-mix(in srgb,var(--loss) 38%,transparent)}
+.live-think-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.live-think-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-think-chev{width:6px;height:6px;flex:0 0 auto;margin-top:-2px;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(45deg);transition:transform .16s ease}
+.live-think-pill[aria-expanded="true"] .live-think-chev{transform:rotate(-135deg);margin-top:2px}
+.live-think-chev[hidden]{display:none}
+.live-think-body{width:100%;max-height:220px;overflow:auto;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--sunk);color:var(--dim);
+  font-family:var(--mono);font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.live-think-body[hidden]{display:none}
+.agent-feed:has(.live-think-row:not([hidden])) .vibe:not(.quiet),
+.agent-feed:has(.live-folded:not(.quiet-wake)) .vibe:not(.quiet){display:none !important}
+@keyframes gistIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+
+/* A Python edit the server would not apply (workbench/autoreload.py) */
+/* top centre, over the meters row: bottom-right sat on the composer's buttons */
+.wb-live-note{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;
+  max-width:min(620px,calc(100vw - 24px));padding:7px 8px 7px 10px;border:1px solid var(--line);
+  border-left:3px solid var(--loss);border-radius:6px;background:var(--panel);color:var(--ink);
+  font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+.wb-live-note code,.wb-live-note b{font-size:11px;white-space:nowrap}
+.wb-live-err{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+.wb-live-waits{flex:0 0 auto;font-size:11px;white-space:nowrap;color:var(--dim)}
+.wb-live-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--loss)}
+.wb-live-x{flex:0 0 auto;border:0;background:none;color:var(--dim);font-size:16px;line-height:1;cursor:pointer;padding:2px 4px}
+@media (max-width:760px){.wb-live-note{left:8px;right:8px;transform:none;top:calc(var(--phone-top,0px) + 8px)}}
+/* a phone has no room for file, waits and error on one line: the error gets its own */
+@media (max-width:760px){.wb-live-note{flex-wrap:wrap;row-gap:4px}
+  .wb-live-note code{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .wb-live-err{order:5;flex-basis:100%;white-space:normal;overflow-wrap:anywhere}}
+/* Ops: auto-reload on/off and the last apply */
+.ops-live{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 4px;font-size:11px;color:var(--dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ops-live i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.ops-live[data-s="on"] i{background:var(--gain)}
+.ops-live[data-s="wait"] i{background:var(--accent)}
+.ops-live[data-s="bad"] i{background:var(--loss)}
+/* the runs dashboard and the maintenance worker (tools/selfreload.py), after the server's line */
+/* The tools keep their width: the status line beside them gives way, it never runs over them. */
+.ops-tools{display:flex;gap:6px;align-items:center;margin:0 8px;flex:0 0 auto}
+.ops-status{margin-left:auto;display:flex;align-items:center;min-width:0;overflow:hidden}
+.ops-status .ops-live{margin-left:0}
+.ops-daemons{display:flex;min-width:0;flex:0 1 auto;overflow:hidden}
+.ops-daemon{border-left:1px solid var(--line);padding-left:8px}
+/* A phone has no room beside the tabs (each line shrank to its dot): one row
+   each under them, full text. */
+@media (pointer:coarse){
+  .wb-tabs:has(.ops-status){flex-wrap:wrap;row-gap:2px}
+  .ops-tools{flex:1 0 100%;flex-wrap:wrap;margin:0}
+  .ops-status{flex:1 0 100%;margin-left:0;flex-direction:column;align-items:stretch}
+  .ops-daemons{display:contents}
+  .ops-status .ops-live{padding:1px 4px}
+  .ops-daemon{border-left:0}
+}
+/* Ops > Errors (workbench/errlog.py), with what the fixer did on each row */
+.ops-errs{display:flex;flex-direction:column;gap:4px}
+.ops-errs-none{padding:14px 2px;font-size:13px}
+.ops-err{border:1px solid var(--line);border-radius:6px;background:var(--panel);min-width:0}
+.ops-err summary{display:flex;align-items:baseline;gap:8px;padding:7px 10px;cursor:pointer;list-style:none;
+  font-size:12.5px;min-width:0;flex-wrap:wrap}
+.ops-err summary::-webkit-details-marker{display:none}
+.ops-err-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--loss);align-self:center}
+.ops-err-dot[data-tone=ok]{background:var(--gain)}
+.ops-err-dot[data-tone=busy],.ops-err-dot[data-tone=wait]{background:var(--accent)}
+.ops-err-fix{flex:1 1 100%;min-width:0;font-size:11.5px;color:var(--dim);overflow-wrap:anywhere}
+.ops-err-fix[data-tone=bad]{color:var(--loss)}
+.ops-err-t{flex:0 0 auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.ops-err-w{flex:0 1 auto;font-family:var(--mono);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.ops-err-n{flex:0 0 auto;color:var(--loss);font-size:11.5px}
+.ops-err-m{flex:1 1 100%;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+.ops-err-f{margin:0;padding:8px 10px;border-top:1px solid var(--line);font-size:11px;line-height:1.45;
+  white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim)}
+.ops-errs-foot{margin-top:8px;font-size:11px;overflow-wrap:anywhere}
+
+/* Ops > Log (tools/fleetlog.py) */
+.ops-log-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ops-log{display:flex;flex-direction:column;gap:2px}
+.ops-log-row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:4px 8px;border-radius:5px;font-size:12px;min-width:0}
+.ops-log-row[data-bad=true]{border-left:2px solid var(--loss)}
+.ops-log-svc{flex:0 0 auto;font-family:var(--mono);font-size:11.5px}
+.ops-log-ev{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ops-log-who{flex:1 1 100%;min-width:0;overflow-wrap:anywhere;font-size:11px}
+
+/* Videos — saved YouTube gists (videos.js, 2026-10-09) */
+.videospane{padding:12px 16px 20px;max-width:900px;min-width:0}
+.videos-head{gap:10px;align-items:baseline;padding-bottom:8px}
+.videos-q{flex:1;min-width:0}
+.videos-list{display:flex;flex-direction:column;min-width:0}
+.videos-row{padding:7px 0;border-bottom:1px solid var(--hair);cursor:pointer;min-width:0}
+.videos-title{color:var(--ink)}
+.videos-sub{font-size:11.5px}
+.videos-first{font-size:12px;margin-top:2px}
+.videos-row.open .videos-first{display:none}
+.videos-more{margin-top:6px;cursor:auto}
+.videos-gist div{margin:2px 0}
+.videos-ul{margin:4px 0 4px 18px;padding:0;color:var(--dim)}
+.videos-note{margin:3px 0;font-size:12px}
+.videos-links{gap:12px;margin-top:6px;font-size:11.5px}
+
+/* Ops > Machines (panes/machines.py, static/panes/machines.js): one card per computer. Fixed-domain sparklines,
+   status only in --gain/--loss/--accent, text kept to numbers. */
+.mc-list{display:flex;flex-direction:column;gap:12px;max-width:1100px}
+.mc-card{padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.mc-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mc-dot{align-self:center;width:9px;height:9px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+.mc-dot[data-tone=ok]{background:var(--gain)}.mc-dot[data-tone=bad]{background:var(--loss)}.mc-dot[data-tone=idle]{background:var(--accent)}
+.mc-name{font-size:15px}.mc-os,.mc-up,.mc-note{font-size:12px}
+.mc-up{margin-left:auto}
+.mc-card[data-state=offline] .mc-name{color:var(--dim)}
+.mc-gpus{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.mc-gpu{border:1px solid var(--line);border-radius:6px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.mc-gpu[data-tone=bad]{border-color:var(--loss)}.mc-gpu[data-tone=warn]{border-color:var(--accent)}
+.mc-gpu-h{display:flex;align-items:baseline;gap:8px;font-size:12px;flex-wrap:wrap}
+.mc-gpu-h b{font-size:13px}.mc-link{margin-left:auto}
+.mc-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.mc-stat{display:flex;flex-direction:column;gap:1px;min-width:0}
+.mc-stat .faint{font-size:11px}
+.mc-lbl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.mc-val{font-size:22px;font-weight:600;line-height:1.1}.mc-val small{font-size:12px;font-weight:400;color:var(--dim);margin-left:3px}
+.mc-spark{flex:1 1 90px;max-width:220px;height:30px;overflow:visible}
+.mc-val[data-tone=bad]{color:var(--loss)}
+.mc-spark polyline{stroke:var(--a);stroke-width:1.5}.mc-spark polyline.mc-hot{stroke:var(--loss)}
+.mc-meter{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:8px;font-size:12px}
+.mc-bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.mc-bar i{display:block;height:100%;background:var(--a);border-radius:3px}.mc-bar i[data-tone=bad]{background:var(--loss)}
+.mc-procs{display:flex;flex-direction:column;gap:2px;font-size:12px;border-top:1px solid var(--hair);padding-top:6px}
+.mc-procs span{display:flex;gap:8px;justify-content:space-between}
+.mc-sys{display:flex;flex-direction:column;gap:8px;max-width:520px}
+.mc-chips{display:flex;gap:6px;flex-wrap:wrap}
+.mc-chip{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim)}
+.mc-chip[data-tone=ok]{color:var(--gain);border-color:var(--gain)}.mc-chip[data-tone=bad]{color:var(--loss);border-color:var(--loss)}
+.mc-chip[data-tone=busy]{color:var(--accent);border-color:var(--accent)}
+.mc-jobs{font-size:12px}.mc-jobs summary{cursor:pointer;padding:4px 0;min-height:24px}
+.mc-joblist{display:flex;flex-direction:column;gap:3px;padding:2px 0 2px 4px}
+.mc-job{display:flex;gap:10px;flex-wrap:wrap}
+.mc-wd{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap}
+.mc-wd i{width:7px;height:7px;border-radius:50%;background:var(--gain);flex:0 0 auto}.mc-wd[data-tone=bad] i{background:var(--loss)}
+.mc-last{margin-left:auto}
+.mc-fill{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;padding-top:4px}
+.mc-fill .mc-bar{width:110px}.mc-fillnote{font-size:11px}
+.mc-pool-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;border-top:1px solid var(--line)}
+.mc-pool-slots{display:inline-flex;align-items:center;gap:4px}.mc-pool-slots .mc-bar{width:60px}
+.mc-pool-uses{display:flex;flex-direction:column;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
+.mc-quota-row{display:grid;grid-template-columns:90px 150px 140px 1fr auto;align-items:center;gap:8px;font-size:12px;padding:3px 0}.mc-quota-text[data-tone=bad]{color:var(--loss)}.mc-quota-text[data-tone=warn]{color:var(--warn,#b8860b)}
+@media(max-width:640px){.mc-quota-row{grid-template-columns:1fr 1fr;row-gap:2px}}
+.mc-pool-use{display:flex;align-items:center;gap:8px}.mc-pool-use>span{width:40px}.mc-pool-use .mc-bar{width:160px}
+.mc-pool-mine{display:flex;flex-direction:column;gap:4px}.mc-pool-job{display:flex;gap:8px;align-items:center;font-size:13px}
+@media (max-width:640px){.mc-card{padding:10px}.mc-pool-acc{flex-basis:100%}.mc-gpus{grid-template-columns:1fr}.mc-up{margin-left:0;flex-basis:100%}.mc-val{font-size:20px}}
+.mc-killbtn{font-size:12px;padding:6px 12px;min-height:34px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--dim);cursor:pointer}
+.mc-kill .gq-group{display:flex;flex-wrap:wrap;gap:8px}
+.mc-kill .gq-group[hidden]{display:none}
+.mc-killbtn{display:inline-flex;align-items:center;gap:6px}
+.mc-killbtn .wbi{width:14px;height:14px;flex:none}
+.mc-killbtn:disabled{cursor:default;opacity:.7}
+
+/* the merged model + commands menu: notes and the current model (2026-10-10) */
+.agentpane .agent-menu-item.cur .agent-menu-label{font-weight:650}
+.agentpane .agent-menu-item.note{height:auto;min-height:0;white-space:normal;color:var(--dim);font-size:11.5px;line-height:1.35;
+  cursor:default;opacity:1}
+.agentpane .agent-menu-item.note .agent-menu-label{white-space:normal}
+.agentpane .agent-menu-item.note.warn{color:var(--loss)}
+.agentpane .agent-menu-item.note.busy{color:var(--accent)}
+
+/* ── workspace file links in the agent chat and the File pane (2026-10-20; app.js fileView/openFile) ── */
+a.wbfile{color:var(--b);cursor:pointer}
+a.wbfile code{color:inherit}
+.fv-pane{display:flex;flex-direction:column;min-height:0;height:100%}
+.fv{display:flex;flex-direction:column;min-height:0;height:100%;background:var(--panel);color:var(--ink)}
+/* the view's own theme (app.js docTheme): dark by default, light on the switch, either Workbench theme */
+.fv[data-doctheme=dark],.phone-filesheet[data-doctheme=dark]{color-scheme:dark;
+  --bg:#181818; --panel:#1f1f1f; --sunk:#141414; --line:#2e2e2e; --hair:#252525;
+  --ink:#cccccc; --dim:#9d9d9d; --faint:#6e6e6e;
+  --a:#c07f22; --b:#4a9ad4; --gain:#3aa88a; --loss:#e06045; --accent:#c07f22;--yel:#e0b43c}
+.fv[data-doctheme=light],.phone-filesheet[data-doctheme=light]{color-scheme:light;
+  --bg:#f3f3f3; --panel:#fff; --sunk:#ebebeb; --line:#dcdcdc; --hair:#e8e8e8;
+  --ink:#1a1a1a; --dim:#616161; --faint:#8b8b8b;
+  --a:#9a6410; --b:#1f6fa8; --gain:#0f7f62; --loss:#b23f2c; --accent:#9a6410;--yel:#8a6d00}
+.fv-theme{flex:0 0 auto;padding:3px 9px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);
+  color:var(--ink);font:inherit;font-size:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fv-head{display:flex;flex:0 0 auto;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12.5px}
+.fv-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-family:var(--mono,monospace)}
+.fv-tab{flex:0 0 auto;color:var(--dim)}
+.fv-body{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 16px 24px}
+.fv-md{max-width:900px}
+.fv-code{margin:0;font-size:12.5px;line-height:1.5;counter-reset:fvln;white-space:pre;overflow:visible}
+.fv-ln{display:block}
+.fv-ln::before{counter-increment:fvln;content:counter(fvln);display:inline-block;width:4.5ch;margin-right:1.5ch;text-align:right;color:var(--faint);user-select:none}
+.fv-ln.fv-at{background:var(--sunk)}
+.fv-md .fv-at{background:var(--sunk);box-shadow:0 0 0 6px var(--sunk);border-radius:2px}
+.fv-cut,.fv-empty{padding:12px}
+
+/* ── one header for an agent pane (28-10): the cell bar docked in the agent head (app.js MERGED) ── */
+.panebar.barMerged.docked{height:auto;padding:0;background:none;border:0;gap:2px;flex:0 0 auto;overflow:visible}
+.wbcell > .panebar.barMerged:not(.docked){display:none}
+/* The x never gives way ("that shouldnt happen as its arguably the most important button of all on a pane"). It alone
+   cannot shrink; every other part of a head can, and folds in the order below, so the row always fits and the x stays at the
+   right edge down to the cell's floor (22 px x + 5 px bar padding + 5 px left + 2 px border). Most used stays longest. */
+body.split .wbcell{min-width:34px}
+@media (pointer:coarse){body.split .wbcell{min-width:52px}}       /* the x is 40 px wide on touch */
+.barClose{flex:0 0 auto;margin-left:auto}
+body.split .panebar > :not(.barClose){min-width:0;flex-shrink:1}
+body.split .panebar > .barIcon:not(.barClose){overflow:hidden}
+.agentpane .agent-head:has(> .docked) > :not(.docked):not(.agent-branch){min-width:0;overflow:hidden}
+.agentpane .agent-head:has(> .docked) > :not(.docked):not(.grow):not(.agent-branch){flex-shrink:1 !important}   /* important: the two icon buttons set flex inline */
+.agentpane .agent-head:has(> .docked) > .agent-card{flex-shrink:100}
+/* A plain bar: back and forward, the project, pop out, the name. */
+@container (max-width:300px){body.split .panebar > :is(.barHistory,.barNote){display:none}}
+@container (max-width:110px){body.split .panebar > .barIcon:not(.barClose){display:none !important}}
+@container (max-width:70px){
+  body.split .panebar > :is(.barTitle,.grow){display:none}
+  body.split .panebar{padding:0 5px}
+}
+/* An agent head: the chat's card, the wire with its pills, the bell, the picker, new chat, the x. Your clicks set what folds first (03-11, D5: Close 28, Picker 28, Bell 21, New 13 in 30 days):
+   the pills lose their words, then drop to a row of their own, then New chat goes, then the bell; the picker holds to 70 px and the x never goes. The pills' row never moves the x: it sits under the first. */
+@container (max-width:880px){.agentpane .agent-grp .wd,.agentpane .agent-cardmodel{display:none}}
+@container (max-width:560px){
+  .agentpane .agent-head{flex-wrap:wrap !important;row-gap:6px !important}
+  .agentpane .agent-head > .agent-card{flex:1 1 0;width:auto}
+  .agentpane .agent-head > .grow{display:none}
+  .agentpane .agent-head > .agent-branch{order:9;flex:1 0 100%;padding-left:24px}
+  .agentpane .agent-branch .agent-wire{left:12px}
+  .agentpane .agent-branch::before{content:"";position:absolute;left:12px;top:-6px;bottom:50%;width:2px;background:color-mix(in srgb,var(--gain) 30%,var(--line))}
+}
+@container (max-width:320px){.agentpane .agent-head:has(> .docked) > .mini[aria-label="New session"]{display:none}.agentpane .agent-grp > .agent-runsbar{display:none}}
+@container (max-width:260px){.agentpane .agent-head:has(> .docked) > .agent-ping{display:none}.agentpane .agent-head > .agent-branch{padding-left:18px;gap:3px}.agentpane .agent-branch > .agent-grp{padding:0 6px;gap:3px}}
+@container (max-width:180px){.agentpane .agent-head > .docked > .barMin{display:none !important}}   /* minimize folds before the x can move; 40 px wide on touch */
+@container (max-width:160px){.agentpane .agent-head:has(> .docked) > .agent-branch{display:none}}
+@container (max-width:150px){
+  .agentpane .agent-head > .docked > .barIcon:not(.barClose){display:none !important}
+}
+@container (max-width:120px){
+  .agentpane .agent-head{padding:0}
+  .agentpane .agent-head:has(> .docked) > .agent-card{display:none}
+  .agentpane .agent-head:has(> .docked) > .grow{display:block;flex:1 1 0}
+  .agentpane:has(> .agent-head > .docked){padding-left:5px !important;padding-right:5px !important}
+}
+@container (max-width:69px){.agentpane .agent-head:has(> .docked) > :not(.docked){display:none}}
+/* Slim single-row chat head card aligned to the centered chat column (08-12). */
+.agentpane .agent-card{flex:0 1 auto;width:auto;max-width:460px;min-width:0;height:28px;box-sizing:border-box;
+  display:inline-grid;grid-template-columns:15px minmax(0,1fr);column-gap:6px;align-items:center;
+  padding:2px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);position:relative;z-index:1}
+.agentpane .agent-card:is([data-state=working],[data-state=tool],[data-state=child]){border-color:color-mix(in srgb,var(--gain) 55%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--gain) 14%,transparent)}
+.agentpane .agent-card[data-state=awaiting]{border-color:color-mix(in srgb,var(--yel) 55%,var(--line))}
+.agentpane .agent-cardstate{display:inline-flex;width:14px;height:14px}
+.agentpane .agent-cardstate .sw-glyph{display:inline-flex;width:14px;height:14px}
+.agentpane .agent-cardstate .sw-glyph svg{width:100%;height:100%;overflow:visible}
+.agentpane .agent-cardtext{display:flex;align-items:baseline;gap:6px;min-width:0}
+.agentpane .agent-cardl1{display:flex;align-items:baseline;gap:5px;min-width:0;flex:0 1 auto}
+.agentpane .agent-card .agent-title{flex:0 1 auto;min-width:0;line-height:18px}
+.agentpane .agent-cardmodel{display:none}
+.agentpane .agent-cardstep{flex:0 1 auto;min-width:52px;font-size:11.5px;line-height:16px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agentpane .agent-cardstep:empty{display:none}
+.agentpane .agent-cardstep::before{content:"·";margin-right:6px;color:var(--faint)}
+.agentpane .agent-card .agent-ghostbadge{flex:0 0 auto;align-self:center}
+.agentpane .agent-ping{border-color:transparent;background:none;color:var(--dim);padding:3px 6px}
+.agentpane .agent-ping[aria-pressed=true]{color:var(--gain);border-color:transparent}
+.agentpane .agent-ping[aria-pressed=true] svg path{fill:color-mix(in srgb,var(--gain) 28%,transparent)}
+.agentpane .agent-ping svg{display:block}
+.agentpane .agent-access{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;
+  font-size:11px;font-weight:550;line-height:1;color:var(--dim);border:1px solid var(--hair);background:transparent;white-space:nowrap}
+.agentpane .agent-access:hover{background:var(--panel);color:var(--ink)}
+.agentpane .agent-access .aa-ic{display:inline-flex;align-items:center}
+.agentpane .agent-access[data-scope="drive"]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.agentpane .agent-access[data-scope="view"]{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 40%,var(--line));background:color-mix(in srgb,var(--gain) 10%,transparent)}
+@container (max-width:440px){.agentpane .agent-access .aa-txt{display:none}.agentpane .agent-access{padding:0 5px}}
+.agent-access-pop{position:fixed;z-index:260;min-width:205px;max-width:270px;padding:8px 10px;border-radius:9px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px rgb(0 0 0/.38);font-size:12px;color:var(--ink)}
+.agent-access-pop .aa-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:650;
+  font-size:11.5px;color:var(--dim);padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--hair)}
+.agent-access-pop .aa-proj{font-family:var(--mono);font-size:10.5px;color:var(--accent)}
+.agent-access-pop .aa-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0}
+.agent-access-pop .aa-who{font-weight:550;color:var(--ink)}
+.agent-access-pop .aa-role{font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--sunk);color:var(--dim)}
+.agent-access-pop .aa-role[data-role="drive"],.agent-access-pop .aa-role[data-role="owner"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.agent-access-pop .aa-role[data-role="view"]{color:var(--gain);background:color-mix(in srgb,var(--gain) 14%,transparent)}
+.agent-access-pop .aa-empty{color:var(--dim);font-size:11.5px;line-height:1.4}
+/* The x: a sight, its strokes stop short of the centre and close on it under the pointer (03-11, X1). */
+.barClose .xs{stroke-dasharray:34 32 34;transition:stroke-dasharray .14s ease-out}
+.barClose:is(:hover,:active,:focus-visible) .xs{stroke-dasharray:50 0 50}
+.agent-run{position:relative;display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;column-gap:8px;
+  align-items:baseline;padding:5px 8px 7px;font-size:12px;line-height:1.35;cursor:pointer;outline:none;border-radius:6px}
+.agent-run:hover,.agent-run:focus-visible{background:var(--sunk)}
+.agent-run-g{font-size:10px;text-align:center;color:var(--faint)}
+.agent-run-t{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.agent-run-p{font-size:10.5px;color:var(--faint);white-space:nowrap}
+.agent-run-r{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap;grid-column:4}
+.agent-run-bar{grid-column:2/5;height:2px;margin-top:4px;background:var(--line);border-radius:1px;overflow:hidden}
+.agent-run-bar>i{display:block;height:100%;width:0;background:#d97757}
+.agent-run.busy .agent-run-bar>i{width:100%;opacity:.5;background:repeating-linear-gradient(90deg,#d97757 0 3px,transparent 3px 7px)}
+.agent-run-more{display:none;grid-column:2/5;margin-top:4px;font-size:11px;color:var(--dim);overflow-wrap:anywhere}
+.agent-run-more .mono{font-size:10px}
+.agent-run.open .agent-run-more{display:flex;flex-direction:column;gap:2px}
+.agent-run.open .agent-run-t{white-space:normal}
+.agent-run.st-run .agent-run-g{color:#d97757}
+.agent-run.st-ok .agent-run-g{color:#74c991}
+.agent-run.st-fail .agent-run-g,.agent-run.st-lost .agent-run-g,.agent-run.st-stale .agent-run-g{color:#c74e39}
+.agent-run.st-stale .agent-run-r,.agent-run.st-lost .agent-run-r{color:#c74e39}
+.agent-run:not(.st-run):not(.st-queued):not(.st-stale) .agent-run-t{color:var(--dim)}
+@media (pointer:coarse){.agent-run{padding-top:9px;padding-bottom:10px}}
+/* the same glance on the phone nav's Runs tab: the count beside the icon, the 2px line under it */
+.phone-nav [data-tab=runs]{position:relative}
+.phone-nav .phone-runsn{position:absolute;top:5px;left:calc(50% + 15px);font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--ink)}
+.phone-nav .phone-runsn[hidden]{display:none}
+.phone-nav .phone-runsn.other{color:var(--faint)}
+.phone-nav .phone-runsn>i{position:absolute;left:-27px;top:28px;width:24px;height:2px;border-radius:1px;background:var(--line);overflow:hidden}
+.phone-nav .phone-runsn>i[hidden]{display:none}
+.phone-nav .phone-runsn>i>i{display:block;height:100%;background:#d97757}
+.phone-nav .phone-runsn>i.busy>i{background:repeating-linear-gradient(90deg,#d97757 0 3px,transparent 3px 6px)}
+
+/* Apps pane: icon tiles ("make the apps have cool icons not word slop"); static/panes/apps.js */
+.apps-rack{flex:1 1 auto;min-height:0;overflow:auto;container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;padding:16px 20px 30px;max-width:1320px;width:100%;box-sizing:border-box;margin:0 auto}
+.apps-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-content:start;min-width:0}
+.apps-tile{position:relative;display:flex;min-width:0}
+.apps-open{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:0 0 9px;margin:0;text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;transition:transform .35s cubic-bezier(.22,.8,.3,1),border-color .25s,box-shadow .3s}
+div.apps-open{cursor:default}
+a.apps-open{text-decoration:none}
+.apps-tabmark{position:absolute;top:7px;right:8px;padding:1px 4px;border-radius:5px;background:var(--panel);font-size:11px;line-height:1.2;color:var(--dim);pointer-events:none}
+button.apps-open:hover,a.apps-open:hover{transform:translateY(-2px);border-color:hsl(var(--h,35) 55% 50%);box-shadow:0 0 0 3px hsl(var(--h,35) 60% 50% / .12)}
+.apps-face{position:relative;display:grid;place-items:center;height:128px;margin-bottom:6px;background:var(--sunk);border-bottom:1px solid var(--hair);overflow:hidden}
+.apps-face img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;opacity:.86;transition:opacity .25s}.apps-open:hover .apps-face img{opacity:1}
+.apps-glyph{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:hsl(var(--h,35) 55% 55%);background:hsl(var(--h,35) 50% 50% / .16)}
+.apps-glyph svg{width:28px;height:28px}
+.apps-namerow{display:flex;align-items:center;gap:6px;padding:0 11px;min-width:0}.apps-namerow i{width:8px;height:8px;border-radius:50%;background:hsl(var(--h,35) 55% 50%);flex:0 0 auto}
+.apps-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apps-what{padding:0 11px;font-size:11px;color:var(--dim);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.apps-state{display:flex;align-items:center;gap:5px;padding:0 11px;font-size:11px;color:var(--faint)}
+.apps-side{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;border-radius:7px;font-size:14px;line-height:1;background:var(--panel);border:1px solid var(--line);color:var(--dim);cursor:pointer;opacity:0;transition:opacity .15s}
+.apps-tile:hover .apps-side,.apps-side:focus-visible{opacity:1}
+@media (hover:none){.apps-side{opacity:.7}}
+.apps-reports{min-width:0}.apps-reports h2{margin:0 0 8px;font-size:11px;color:var(--faint);font-weight:600;text-transform:none;letter-spacing:0}
+.apps-rp{position:relative;display:block;padding:0 0 9px 16px;font-size:12px;line-height:1.35;color:var(--ink);text-decoration:none}.apps-rp::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1.6px;background:color-mix(in srgb,var(--dim) 34%,var(--bg))}.apps-rp::after{content:"";position:absolute;left:-2.7px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--faint)}.apps-rp:hover{color:var(--gain)}.apps-rp b{display:block;font-weight:600}.apps-rp small{font:10px var(--mono);color:var(--faint)}
+@container (max-width:860px){.apps-rack{grid-template-columns:minmax(0,1fr);padding:10px 10px 24px}.apps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.apps-face{height:86px}.apps-what{display:none}}
+.apps-theme{display:flex;gap:4px}
+.apps-theme button{width:28px;height:24px;padding:0;display:grid;place-items:center}
+.apps-theme button svg{width:15px;height:15px}
+.apps-theme button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--panel)}
+
+/* A parked pane (app.js parkCell): mounted, hidden, scroll kept */
+.wbcell > .paneview.parked{display:none !important}
+
+/* Yes / No for a vault grant or an action approval (static/grantcard.js): one slim row in the asking pane, under the ledger, until he clicks */
+.grantcard-stack{flex:0 0 auto;max-width:var(--agent-col,none);margin:0 auto 4px;width:100%;box-sizing:border-box;padding:0 10px;display:flex;flex-direction:column;gap:3px}
+.grantcard-stack[hidden]{display:none}
+.grantcard{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:28px;padding:2px 4px 2px 10px;border:.5px solid var(--a);border-radius:6px;background:color-mix(in srgb,var(--a) 8%,var(--panel));color:var(--ink);font-size:12px;line-height:18px}
+.gc-q{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dim)}
+.gc-q b{color:var(--ink);font-weight:600}
+.gc-q.gc-vq{display:flex;gap:6px;overflow:visible;text-overflow:clip;white-space:normal}                      /* a vault line: the fields in full first, the rest cut */
+.gc-vq .gc-f{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}                /* never cut: it wraps when it must */
+.gc-vq .gc-r{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}                 /* only this may be cut */
+.grantcard.gc-whole .gc-q{overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere}   /* a command is shown whole: it wraps, nothing sits behind a cut */
+.grantcard.gc-whole .gc-q code{white-space:pre-wrap;overflow-wrap:anywhere}
+.gc-q code{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+.gc-msg{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--loss)}
+.gc-msg:empty{display:none}
+.gc-acts{display:flex;gap:4px;flex:0 0 auto}
+.gc-acts button{all:unset;box-sizing:border-box;cursor:pointer;min-width:40px;text-align:center;padding:0 8px;line-height:20px;font-weight:600;border-radius:4px;border:.5px solid var(--line);color:var(--ink);background:var(--panel)}
+.gc-acts button:hover{background:var(--sunk)}
+.gc-acts button:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.gc-acts button:disabled{opacity:.5;cursor:default}
+.gc-acts .gc-yes{border-color:var(--gain);background:var(--gain);color:var(--panel)}
+.gc-acts .gc-yes:hover{background:var(--gain);opacity:.88}
+.gc-acts .gc-no{border-color:var(--loss);color:var(--loss)}
+@media (max-width:560px){
+  .grantcard{min-height:36px;font-size:12px}
+  .gc-acts button{min-width:44px;line-height:30px}
+}
+
+/* Buttons under the message that asks him (static/question.js): the default filled and named, the agent's recommendation a red ring on its button (06-11); the only question in its message, no words */
+/* position and z-index: the card stands inside a message row, whose unseen 'Remove from context' button sits at the same top right corner and would take the tap meant for the card's x. */
+.question{position:relative;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;box-sizing:border-box;min-height:28px;margin:4px 0 12px;padding:4px 4px 4px 8px;border:.5px solid var(--a);border-radius:6px;background:color-mix(in srgb,var(--a) 8%,var(--panel));color:var(--ink);font-size:13.5px;line-height:20px}
+.gist-fold div.qc-q{flex:1 1 200px;min-width:0;margin:0;padding-left:9px;overflow-wrap:anywhere;font-weight:600}
+.qc-q.gist-more::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 2px 8px;border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(45deg);transition:transform .2s ease}
+.qc-q.gist-more[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-1px}
+.qc-why,.qc-figs{flex:0 1 100%;order:5;min-width:0;margin:4px 0 2px;padding:0 4px 0 11px;font-size:15px;line-height:22px}
+.qc-ask.qc-live>:not(.question){display:none !important}
+.qc-open{margin:0 0 6px;font-size:12px;line-height:18px}
+.qc-open[hidden]{display:none}
+.qc-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;min-height:24px;border:.5px solid var(--a);border-radius:12px;background:color-mix(in srgb,var(--a) 8%,var(--panel));color:var(--ink);font:inherit;cursor:pointer}
+.qc-chip b{font-weight:600;color:var(--a)}
+.qc-chip::after{content:"";width:5px;height:5px;margin:0 0 2px 4px;border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(45deg)}
+.qc-chip[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-1px}
+.qc-rows{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.qc-row{display:block;width:100%;max-width:100%;box-sizing:border-box;padding:3px 8px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.qc-row:hover,.qc-row:focus-visible{background:color-mix(in srgb,var(--a) 10%,var(--panel))}
+.qc-lost{margin-top:4px}
+.qc-lost .question{margin-bottom:4px}
+.question.qc-flash{animation:qcflash 1.6s ease-out}
+@keyframes qcflash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 55%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.question.qc-flash{animation:none;box-shadow:0 0 0 2px var(--a)}}
+.qc-ask:not(.qc-live)>.qc-line[data-answer]>p:first-child{display:inline}
+.qc-ask:not(.qc-live)>.qc-line[data-answer]::before{content:attr(data-answer) " · ";font-weight:600;color:var(--a)}
+.qc-q.gist-more{-webkit-tap-highlight-color:transparent}
+.qc-q b{font-weight:600}
+.qc-note{flex:0 1 100%;order:3;padding-left:9px;box-sizing:border-box;color:var(--dim);font-size:12.5px;overflow-wrap:anywhere}
+.qc-rec{flex:0 1 100%;order:2;padding-left:9px;box-sizing:border-box;color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}
+.qc-rec b{font-weight:600;color:var(--a)}
+.qc-msg{flex:0 1 100%;order:3;color:var(--loss)}
+.qc-msg:empty{display:none}
+.qc-acts{display:flex;flex-wrap:wrap;gap:4px;flex:0 1 auto;margin-left:auto;min-width:0}
+.qc-opt{all:unset;box-sizing:border-box;cursor:pointer;min-width:40px;max-width:100%;text-align:center;padding:0 8px;line-height:20px;font-weight:600;border-radius:4px;border:.5px solid var(--line);color:var(--ink);background:var(--panel);overflow-wrap:anywhere}
+.qc-opt:hover{background:var(--sunk)}
+.qc-opt:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.qc-opt:disabled{opacity:.5;cursor:default}
+.qc-def{border-color:var(--a);background:var(--a);color:var(--panel)}
+.qc-def:hover{background:var(--a);opacity:.88}
+.qc-rcm{outline:2px solid var(--loss);outline-offset:2px;margin:0 3px}
+.qc-reply{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-weight:400;color:var(--dim)}
+.qc-reply svg{width:13px;height:13px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.qc-x{font-weight:400;color:var(--dim)}
+.qc-x{min-width:24px;padding:0 4px}
+@media (max-width:560px){
+  .gist-fold div.qc-q{flex-basis:110px}
+  .qc-opt{min-width:44px;line-height:32px}
+  .qc-x,.qc-reply{min-width:36px}
+  .qc-reply span{display:none}
+}
+
+/* The missed pill (static/panes/agent/missed.js; the owner's Pass on the sketch, 08-11): one small orange count in the foot beside ctx, the same size at 1 and at 5.
+   The phone's composer has no foot (phone.css dissolves it), so a twin floats above the box there; the list opens above the dock on both. */
+.agent-missed{display:inline-flex;align-items:center;flex:0 0 auto;height:22px;padding:0 9px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:11px;background:none;color:var(--accent);font:inherit;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
+.agent-missed[hidden]{display:none}
+.agent-missed:hover,.agent-missed[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.agent-missed-twin{display:none}
+.phone-shell .agentpane .agent-missed-twin:not([hidden]){display:inline-flex;position:absolute;right:10px;bottom:calc(100% + 8px);height:26px;padding:0 11px;border-radius:13px;background:var(--panel);z-index:2}
+.phone-shell .agentpane .agent-foot > .agent-missed-foot{display:none !important}
+.agent-missed-pop{position:absolute;right:0;bottom:calc(100% + 8px);z-index:25;width:min(390px,100%);max-height:176px;overflow-y:auto;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 10px 30px rgb(0 0 0/.3);padding:4px;transform-origin:bottom right;animation:am-pop .18s ease-out}
+.agent-missed-pop[hidden]{display:none}
+@keyframes am-pop{from{opacity:0;transform:translateY(4px)}}
+.agent-missed-pop .am-head{font-size:11px;color:var(--faint);padding:3px 8px 2px}
+.agent-missed-pop .am-row{display:flex;align-items:center;border-radius:7px;transition:opacity .22s,transform .22s}
+.agent-missed-pop .am-row:hover{background:var(--sunk)}
+.agent-missed-pop .am-row.leave{opacity:0;transform:translateX(8px)}
+.agent-missed-pop .am-go{flex:1 1 auto;min-width:0;display:flex;gap:8px;align-items:center;height:30px;padding:0 4px 0 8px;border:0;background:none;color:var(--ink);cursor:pointer;font:inherit;font-size:12.5px;text-align:left}
+.agent-missed-pop .am-go span{white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.agent-missed-pop .am-go i{font-style:normal;flex:0 0 auto;font-size:10.5px;color:var(--yel);min-width:38px}
+.agent-missed-pop .am-ok{flex:0 0 auto;width:28px;height:28px;border:0;border-radius:14px;background:none;color:var(--dim);cursor:pointer;display:grid;place-items:center;padding:0}
+.agent-missed-pop .am-ok:hover{color:var(--gain);background:color-mix(in srgb,var(--gain) 14%,transparent)}
+.agent-missed-pop .am-ok svg{width:14px;height:14px}
+@media (pointer:coarse){.agent-missed{height:30px}.agent-missed-pop .am-go{height:40px}.agent-missed-pop .am-ok{width:40px;height:40px;border-radius:20px}.agent-missed-pop{max-height:240px}}
+@media (prefers-reduced-motion:reduce){.agent-missed-pop{animation:none}}
+.phone-shell .agentpane .agent-missed-pop{bottom:calc(100% + 42px)}   /* above the floating twin, which stays pressable to close it */

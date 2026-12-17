@@ -1,0 +1,8 @@
+/* Comments layer, inlined into a page by workbench/panes/annotate.py. All else it draws is in its own shadow root. */
+::highlight(ann){background:rgba(224,168,0,.28)}
+::highlight(ann-hot){background:rgba(224,168,0,.6)}
+::highlight(ann-draft){background:rgba(90,150,240,.38)}
+html.ann-arm,html.ann-arm *{cursor:crosshair!important}
+/* A page built on the stopgap kit (report-page kit/feedback.js): the bar is its one comment and chat. Its Chat stays only while a chat there has words to read. */
+#pgfb-tip,#pgfb-point{display:none!important}
+body:not(:has(#pgfb-chat .fb-ms > *)) #pgfb-open{display:none!important}

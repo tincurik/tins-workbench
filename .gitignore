@@ -1,0 +1,46 @@
+# Python and tooling
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+.remote-token
+.guests.json
+
+# Workbench runtime state (never commit)
+.workbench/
+*.log
+*.lock
+*.tmp
+workbench/host.config.json
+workbench/.remote-token
+workbench/.guests.json
+workbench/.guests.json.*
+workbench/.guests.lock
+workbench/.certs/
+workbench/.hours-*
+workbench/.cc-update.json
+workbench/.codex-update.json
+workbench/.cc-update.lock
+workbench/usage/
+workbench/handover*.log
+workbench/scratch/
+workbench/_logs/
+workbench/static/vendor/cesium/
+
+# Your projects live in their own repos
+projects/*
+!projects/.gitkeep
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,630 @@
+.phone-destination,.phone-more{display:none}
+.voice-bar{display:flex;align-items:center;gap:3px;padding:2px 5px;min-width:0}
+.voice-bar button{display:inline-flex;align-items:center;justify-content:center;
+  width:44px;height:44px;flex:0 0 44px;padding:0;color:var(--dim);background:none;
+  border:1px solid transparent;border-radius:6px}
+.voice-bar button[hidden]{display:none}
+.voice-bar button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.voice-bar .voice-mic[aria-pressed=true]{color:var(--loss);border-color:var(--loss)}
+.voice-mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.voice-status{flex:1;min-width:0;font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+.voice-reply{display:none;gap:8px;margin-top:4px}
+.voice-on .voice-reply{display:flex}
+/* Desktop: the voice controls sit in the composer's bottom row at its size; phone keeps 44 px targets. */
+@media (pointer:fine){
+  .agent-foot .voice-bar{padding:0;gap:2px;flex:0 1 auto}
+  .agent-foot .voice-bar button{width:28px;height:28px;flex:0 0 28px}
+  .agent-foot .voice-bar svg{width:16px;height:16px}
+}
+.agent-foot .voice-status{flex:0 1 auto;max-width:26ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voice-status:empty{display:none}
+.voice-reply button{background:none;color:var(--dim);border:0;font-size:12px;min-height:32px;padding:4px}
+.phone-auth{position:fixed;inset:0 0 auto;z-index:10000;padding:20px;
+  background:var(--panel);color:var(--ink);border-bottom:2px solid var(--loss);font-size:16px}
+@media (max-width:760px),(pointer:coarse) and (max-width:1080px){
+  #shell{position:fixed;top:var(--phone-top,0px);bottom:var(--phone-bottom,0px);left:0;zoom:1;width:100%;
+    height:var(--phone-height,auto)}
+  header{gap:4px;padding-bottom:0}
+  .brand,#winBtn,#popBtn,#pinBtn{display:none}
+  header .icon{width:46px;min-width:46px;height:46px;flex:0 0 46px}
+  #themeBtn{margin-left:auto}
+  nav{gap:0;flex-wrap:nowrap}
+  nav button{display:none}
+  nav button[data-pane=agent],nav .phone-destination,nav .phone-more{display:block;
+    flex:1 1 0;min-width:0;min-height:46px;padding:8px;font-size:14px}
+  nav .phone-more{background:var(--panel);color:var(--ink);border:0;width:0}
+  nav .phone-more.on{background:var(--accent);color:#fff;border-radius:6px}
+  .paneview{zoom:1}
+  .paneview .mini,.paneview button.chip,.paneview button.tag{min-width:44px;min-height:44px}
+  .mini::before,.icon::before,button.tag::before,button.chip::before{display:none}
+  .paneview .faint,.paneview .muted{font-size:13px !important}
+  body.split #main > .wbdiv{display:none}
+  body.split .wbcell{display:none;flex:1 1 100% !important;border-radius:0;border:0 !important;outline:none !important;box-shadow:none !important}
+  body.split .wbcell.active{display:flex}
+  body.split #main:not(:has(> .wbcell.active)) > .wbcell:first-of-type{display:flex}
+  .barStack{display:inline-flex}
+  .panebar .barFollow,.panebar .barPop{display:none}
+  .runs-pane{overflow-wrap:anywhere}
+  .runs-pane svg{max-width:100%;height:auto}
+  .runs-pane .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .runs-pane .row{min-width:0}
+  .agentpane{padding:8px !important}
+  .agentpane .agent-feed{font-size:15.5px;line-height:1.55;overflow-wrap:anywhere}
+  .agentpane .md.chat h1{font-size:1.4em}
+  .agentpane .md.chat h2{font-size:1.18em}
+  .agentpane textarea{font-size:16px !important;max-height:120px !important}
+  .agentpane .agent-head{gap:4px !important;min-height:44px}
+  .agentpane .agent-head .mini{min-width:44px;min-height:44px;padding:6px !important}
+  .agentpane .agent-dock{bottom:0}
+  .agentpane .agent-foot{gap:3px !important;padding:3px !important;flex-wrap:nowrap}
+  .agentpane .agent-foot::after{display:none}
+  .agentpane .agent-foot .mini{min-width:44px;min-height:44px;height:44px;
+    padding:4px !important;order:0}
+  .agentpane .agent-foot .ptt-ind{font-size:11px}
+.phone-shell .agentpane .agent-foot .agent-pill-model .abbr{font-size:16px}
+  .agentpane .agent-head .agent-ghostbadge{min-width:44px;min-height:44px}
+  .agentpane .agent-head .agent-ghostbadge svg{width:18px;height:18px}
+  .agentpane .agent-head .agent-ping{font-size:15px !important;border-color:transparent;background:none}
+  .agentpane .agent-head .agent-ping[aria-pressed=true]{border-color:var(--gain)}
+  .agentpane .agent-pop-eff{flex-wrap:wrap}
+  .agentpane .agent-eff{height:44px;gap:0;padding:0 4px;margin-left:auto}
+  .agentpane .agent-eff i,.agentpane .agent-eff i.on{box-sizing:content-box;background-clip:content-box !important;padding:19px 17px}
+  .agentpane .agent-eff i.on{padding:16px 14px}
+  .agentpane .agent-eff i.ultra.on{box-shadow:none}
+  .agentpane .agent-seg{min-width:44px;min-height:44px;font-size:14px}
+  .agentpane .agent-ac-wrap{flex:1 1 100%;margin-left:0}
+  .agentpane .agent-ac{flex:1 1 auto;width:auto;height:44px;padding:0 14px;border-radius:14px}
+  .agentpane .agent-ac-range{height:44px}
+  .agentpane .agent-ac-range::-webkit-slider-runnable-track{height:3px}
+  .agentpane .agent-ac-range::-webkit-slider-thumb{width:20px;height:20px;margin-top:-8.5px}
+  .agentpane .agent-ac-range::-moz-range-thumb{width:20px;height:20px}
+  .agentpane .agent-pop{max-height:min(55dvh,var(--phone-menu-room,55dvh))}
+  .agentpane .agent-menu{max-height:min(62dvh,var(--phone-menu-room,62dvh))}
+  .agentpane .agent-menu-filter{min-height:44px;font-size:15px}
+  .agentpane .agent-menu-list,.agentpane .agent-menu.morelevel .agent-menu-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr))}
+  .agentpane .agent-menu-item,.agentpane .agent-menu-item.tile,.agentpane .agent-menu-item.ctl{min-height:44px;font-size:14px}
+  .agentpane .agent-menu-item.ctl{flex-wrap:wrap;row-gap:0}
+  .agentpane .agent-menu-item.ctl .agent-menu-label{flex:1 1 auto}
+  .agentpane .agent-menu-more{min-height:44px;font-size:13px}
+  .agentpane .agent-seg-ico{min-width:44px;min-height:44px}
+  .agentpane .agent-loop-goal{font-size:16px;min-height:88px}
+  .agentpane .agent-menu-item.loopstate{font-size:13px}
+  .agentpane .agent-menu-item.loopstate .agent-loop-ans{min-height:44px;padding:5px 14px}
+  .agentpane .agent-sw{min-width:44px;min-height:44px;justify-content:center}
+  .agentpane .agent-chip{min-height:32px;font-size:13px}
+  .agentpane .agent-pop-grphead,.agentpane .agent-pop-older{min-height:44px;font-size:14px}
+  .agents-head{flex-wrap:wrap !important;row-gap:0}
+  .agents-head .agents-title{flex:1 1 100%}
+  .agents-head .grow{display:none}
+  .paneview .agents-drop{margin:-8px -8px 0 0}
+  .paneview summary{min-height:44px;align-items:center}
+  .paneview [data-wb=log-toggle]{min-width:44px;min-height:44px}
+  .todo-segs .mini{padding:9px 7px !important}
+  .paneview button.tag{padding:0 12px;border-radius:22px}
+  .agentpane .agent-feed .tablewrap :is(td,th){overflow-wrap:normal}
+  .paneview input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.paneview select{min-height:44px}
+  .paneview label:has(> input[type=checkbox]),.paneview label:has(> input[type=radio]){min-height:44px;display:inline-flex;align-items:center}
+  .paneview button.chip{border:12px solid transparent;border-left-width:0;border-right-width:0;background-clip:padding-box;box-shadow:inset 0 0 0 1px var(--line);border-radius:7px}
+  .gist-more{min-height:44px;padding:8px 12px}
+  .voice-reply button{min-height:44px;font-size:13px}
+  .panebar{flex-wrap:nowrap;min-height:44px;height:auto;gap:3px}
+  .panebar .mini,.panebar select{min-height:44px;padding:4px 6px !important}
+  .panebar .barHistory,.panebar .barTitle{display:none}
+  .panebar .barIcon{min-width:44px;min-height:44px}
+  .barStack{gap:0}
+  .barStack .barStep{min-width:44px}
+  .phone-keyboard header,.phone-keyboard .panebar{display:none}
+  .phone-keyboard .agent-head{display:none !important}
+  input,select,textarea{font-size:16px !important}
+}
+@media (pointer:coarse) and (min-width:761px) and (max-width:1080px) and (max-height:500px){
+  header{flex-wrap:nowrap;min-height:48px;height:48px;padding:0 6px}
+  header::after{display:none}
+  nav{order:0;flex:1 1 0;width:auto}
+  #themeBtn{display:none}
+  .agent-head{display:none !important}
+  .agentpane textarea{min-height:42px !important;height:42px;max-height:65px !important}
+  .phone-keyboard .agent-composer .voice-bar{display:none}
+}
+@media (hover:none){nav button:not([aria-selected=true]):hover{background:none;color:var(--dim)}}
+@media (display-mode:standalone),(display-mode:fullscreen){
+  @media (max-width:760px),(pointer:coarse) and (max-width:1080px){
+    header{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+    .agentpane .agent-dock{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+  }
+}
+/* ── The phone shell (Wave 4B: crisp 48 px top bar, ZERO bottom bar!). ── */
+.phone-top,.phone-peek,.phone-newcard{display:none}
+.phone-nav{display:none !important}
+.phone-shell #shell > header,.phone-shell .panebar,.phone-shell .agentpane .agent-head{display:none !important}
+/* The agent head stays hidden; its pills stay, one row under the top bar, there only when something hangs off this chat (03-11, Top 3 Node). */
+.phone-shell .agentpane .agent-head:has(> .agent-branch:not([hidden])){display:flex !important;min-height:0;padding:0;margin:-2px 0 0}
+.phone-shell .agentpane .agent-head > :not(.agent-branch){display:none !important}
+.phone-shell .agentpane .agent-head > .agent-branch{flex:1 1 100%;padding-left:10px;margin:4px 0 0;min-height:38px}
+.phone-shell .agentpane .agent-branch::before{display:none}
+.phone-shell .agentpane .agent-grp{height:34px;padding:0 11px;font-size:13px;min-width:0 !important;min-height:0 !important}
+.phone-shell .agentpane .agent-grp::after{content:"";position:absolute;inset:-5px 0}
+.phone-shell .agentpane .agent-grp .wd{display:inline}
+.phone-keyboard.phone-shell .agentpane .agent-head:has(> .agent-branch:not([hidden])),.phone-keyboard .phone-shell .agentpane .agent-head:has(> .agent-branch:not([hidden])){display:none !important}
+.phone-shell #shell{display:flex;flex-direction:column;overflow:hidden}
+.phone-shell #main{flex:1 1 0;min-height:0}
+/* Vertical scrolling and pinch stay the browser's; a sideways drag reaches phone.js without a pointercancel.
+   Chrome stops at each scroller when it combines touch-action, so it goes on the scrollers themselves; a code
+   block or table inside them is its own scroller again and keeps sideways panning. */
+.phone-shell.phone-chat #main,.phone-shell.phone-chat #main :is(.paneview,.agent-stage > .scroll,.wb-tabhost),.phone-shell .phone-newcard{touch-action:pan-y pinch-zoom}
+.phone-shell.phone-dragging #main{pointer-events:none}
+.phone-shell .phone-top{position:relative;z-index:20;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;
+  flex:0 0 48px;height:48px;padding:0 6px;gap:4px;background:var(--panel);border-bottom:1px solid var(--line);
+  touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.phone-iconbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;
+  background:none;border:0;border-radius:10px;color:var(--ink);cursor:pointer;flex:0 0 auto}
+.phone-iconbtn svg{width:21px;height:21px}
+.phone-iconbtn:active{background:var(--sunk);transform:scale(.95)}
+.phone-iconbtn:focus{outline:none}
+.phone-iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.phone-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;
+  height:48px;padding:0 4px;background:none;border:0;color:var(--ink)}
+.phone-title{display:flex;max-width:100%;font-size:15.5px;line-height:19px;font-weight:620;letter-spacing:-.01em;white-space:nowrap}
+.phone-title > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.phone-proj{flex:0 1 auto;color:var(--dim);font-weight:500}
+.phone-name{flex:0 0 auto;max-width:100%}
+.phone-ghost{flex:0 0 auto;display:inline-flex;align-self:center;margin-right:5px;color:var(--prov-l)}
+.phone-ghost[hidden]{display:none}
+.phone-proj:not(:empty):has(+ .phone-name:not(:empty))::after{content:'·';margin:0 .35em;color:var(--dim);font-weight:500}
+.phone-subbar{display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:16px}
+.phone-status{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:1px 7px;border-radius:999px;
+  background:color-mix(in srgb,var(--b) 14%,transparent);font-size:11px;line-height:14px;font-weight:600;color:var(--b);white-space:nowrap}
+.phone-status[hidden]{display:none}
+.phone-status[data-phase="waiting"]{color:var(--loss);background:color-mix(in srgb,var(--loss) 15%,transparent)}
+.phone-status[data-phase="stopping"]{color:var(--dim);background:var(--sunk)}
+.phone-status-dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;background:currentColor;
+  animation:phone-pulse 1.2s ease-in-out infinite}
+.phone-status-txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.phone-dots{display:flex;align-items:center;gap:5px;height:8px;flex:0 1 auto}
+.phone-dot{display:inline-block;flex:0 0 auto;width:6px;height:6px;border-radius:3px;background:var(--faint);
+  transition:width .15s}
+.phone-dot.cur{width:18px;background:var(--accent)}
+.phone-dot.unread{background:var(--accent)}
+.phone-dot.wait{background:var(--loss)}
+.phone-dot.run{background:var(--b);animation:phone-pulse 1.2s ease-in-out infinite}
+.phone-dot.plus:not(.cur){position:relative;width:8px;height:8px;background:none}
+.phone-dot.plus:not(.cur)::before,.phone-dot.plus:not(.cur)::after{content:'';position:absolute;background:var(--faint)}
+.phone-dot.plus:not(.cur)::before{left:0;right:0;top:3.5px;height:1.5px}
+.phone-dot.plus:not(.cur)::after{top:0;bottom:0;left:3.5px;width:1.5px}
+.phone-dot.far{transform:scale(.6)}
+@keyframes phone-pulse{50%{opacity:.35}}
+.phone-top.phone-tabmode .phone-dots,.phone-top.phone-tabmode .phone-subbar:not(:has(.phone-status:not([hidden]))){display:none}
+.phone-tools{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
+.phone-tools .hb-pill.hb-mob{min-width:36px;height:36px;padding:0 9px;border-radius:999px;font-size:12px;gap:4px;justify-content:center}
+.phone-tools .hb-pill.hb-mob .wd{display:none}
+.phone-tools .hb-phone{display:none}
+.phone-drawer-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 2px 2px}
+.phone-footbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 10px;
+  border:1px solid var(--line);border-radius:10px;background:var(--sunk);color:var(--dim);font-size:13.5px;font-weight:550;cursor:pointer}
+.phone-footbtn:active{color:var(--ink);transform:scale(.98)}
+.phone-navrow.cur{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:620}
+.phone-navrow.cur .phone-opt-g{color:var(--accent)}
+/* While a finger drags: the neighbour's title and last line slide in beside the chat. */
+.phone-shell .phone-peek:not([hidden]){display:flex;flex-direction:column;justify-content:center;gap:10px;
+  position:absolute;z-index:40;padding:28px;background:var(--bg);pointer-events:none}
+.phone-peek-t{font-size:18px;font-weight:650;color:var(--ink)}
+.phone-peek-x{font-size:15px;line-height:1.45;color:var(--dim)}
+.phone-shell .phone-newcard:not([hidden]){display:flex;flex-direction:column;gap:10px;position:absolute;
+  z-index:30;padding:18px 16px;overflow:auto;background:var(--bg)}
+/* What an agent just put up for this chat (phone.js openShown): 44 px to tap, floating over the chat's top edge. */
+.phone-shown{display:none}
+.phone-shell .phone-shown:not([hidden]){display:flex;align-items:stretch;position:absolute;z-index:31;height:44px;background:var(--panel);
+  border:1px solid var(--line);border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.phone-shown-open{display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px 0 14px;background:none;border:0;color:var(--ink);font-size:14px}
+.phone-shown-open svg{flex:none;display:block;width:18px;height:18px;color:var(--accent)}
+.phone-shown-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-shown-x{flex:none;width:44px;padding:0;background:none;border:0;color:var(--dim);font-size:14px}
+.phone-newcard-h{margin:4px 2px;font-size:15px;color:var(--dim)}
+.phone-projbtn{flex:0 0 auto;min-height:56px;padding:0 18px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);color:var(--ink);font-size:17px;text-align:left}
+.phone-link{flex:0 0 auto;min-height:48px;padding:0 4px;background:none;border:0;color:var(--accent);
+  font-size:15px;text-align:left}
+/* Sheets: chat list, More, chat options. They rise from the bottom; drag the handle down to close. */
+.phone-scrim{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
+.phone-scrim.open{opacity:1}
+/* closing (or not yet open): a quick tap goes through to what is underneath */
+.phone-scrim:not(.open),.phone-sheet:not(.open){pointer-events:none}
+.phone-sheet{position:fixed;left:0;right:0;bottom:0;z-index:901;display:flex;flex-direction:column;
+  max-height:80dvh;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:var(--panel);color:var(--ink);
+  border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);transform:translateY(100%);
+  transition:transform .2s ease-out}
+.phone-sheet.open{transform:none}
+.phone-grab{display:flex;flex:0 0 auto;align-items:center;justify-content:center;height:22px;touch-action:none}
+.phone-grab i{width:40px;height:4px;border-radius:2px;background:var(--faint)}
+.phone-sheet-h{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:0 6px 0 18px;
+  font-size:16px;font-weight:650;touch-action:none}
+.phone-x{width:44px;height:44px;padding:0;background:none;border:0;color:var(--dim);font-size:18px}
+.phone-sheet-b{display:flex;flex-direction:column;gap:2px;padding:4px 10px 12px;overflow:auto}
+.phone-chatrow,.phone-opt{display:flex;flex:0 0 auto;align-items:center;gap:12px;width:100%;min-height:56px;
+  padding:0 10px;background:none;border:0;border-radius:10px;color:var(--ink);font-size:15.5px;text-align:left}
+.phone-chatrow.cur{background:var(--sunk)}
+/* Workbench tabs in More: the row, and its x with a thumb's room around the same little glyph */
+.phone-tabs{display:flex;flex-direction:column;gap:2px}
+.phone-tabs[hidden]{display:none}
+.phone-tabline{display:flex;flex:0 0 auto;align-items:center;min-width:0}
+.phone-tabline .phone-chatrow{flex:1 1 auto;min-width:0;width:auto}
+.phone-tabline .wtab-x{flex:0 0 44px;width:44px;height:44px;border-radius:10px}
+.phone-closed-h{flex:0 0 auto;min-height:44px;padding:0 10px;text-align:left;font-size:13px;color:var(--dim);background:none;border:0}
+.phone-closed-h::before{content:'▸ '}
+.phone-closed-h[aria-expanded=true]::before{content:'▾ '}
+.phone-closedrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 10px;font-size:14.5px;color:var(--dim)}
+.phone-reopen{flex:0 0 auto;min-height:36px}
+.phone-chatrow .phone-dot{width:9px;height:9px;border-radius:50%}
+.phone-row-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-opt > span:first-child{flex:1 1 auto}
+/* ＋ › Stop with subagents alive: the first tap arms it, red like the composer's armed Stop */
+.phone-opt.armed{background:var(--loss);color:#fff;font-weight:600}
+.phone-opt.armed .phone-row-s{color:#fff}
+.phone-row-s{flex:0 0 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dim);font-size:13px}
+.phone-act{color:var(--accent)}
+.phone-sheet hr{margin:6px 4px;border:0;border-top:1px solid var(--line)}
+.phone-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 2px}
+.phone-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:96px;
+  padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);color:var(--ink);
+  font-size:13.5px;text-align:center;text-decoration:none}
+.phone-tile-g{font-size:24px;line-height:1;color:var(--dim)}
+/* Composer, one row (PHONE.md §4.1): ＋ · text · pocket mode · mic, which turns into send once there is text.
+   The foot and voice rows dissolve into it; model, mode, attach, read-aloud and hands-free live in ＋. */
+.phone-shell .agentpane{padding:2px 6px 0 !important}
+.phone-shell .agentpane .agent-dock{left:-6px;right:-6px;bottom:0;padding-bottom:0}
+.phone-shell .agentpane .agent-composer{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px;
+  padding:6px 6px max(6px,calc(env(safe-area-inset-bottom) - 18px));border-radius:18px 18px 0 0;
+  border-left:0 !important;border-right:0 !important;border-bottom:0 !important}
+.phone-shell.phone-keyboard .agentpane .agent-composer{padding-bottom:6px}
+.phone-shell .agentpane .agent-composer > .agent-foot,
+.phone-shell .agentpane .agent-composer .voice-bar{display:contents !important}
+.phone-shell .agentpane .agent-foot > *,
+.phone-shell .agentpane .agent-composer :is(.voice-sound,.voice-loop,.voice-pocket){display:none !important}
+.phone-shell .agentpane .agent-composer > div.row:not(.agent-foot){order:-2;flex:1 1 100%}
+.phone-shell .agentpane .agent-composer .voice-status{order:-1;flex:1 1 100%;padding:2px 12px;max-width:none}
+.phone-shell .agentpane .agent-composer textarea{order:1;flex:1 1 0;min-width:0;min-height:44px;
+  padding:10px 10px !important;line-height:24px}
+.phone-shell .agentpane .agent-composer :is(.phone-plus,.phone-pocket,.voice-mic,.voice-stop){
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;padding:0;
+  border:0;border-radius:22px;background:none;color:var(--dim)}
+.phone-shell .agentpane .agent-composer :is(.phone-plus,.phone-pocket) svg{width:24px;height:24px}
+.phone-shell .agentpane .agent-composer .phone-plus{order:0}
+/* The mic, then voice mode at the end of the row, as Claude's app and ChatGPT's have them (03-11). */
+.phone-shell .agentpane .agent-composer .phone-pocket{order:4}
+.phone-shell .agentpane .agent-composer .phone-pocket[hidden],
+.phone-shell .agentpane .agent-composer .voice-stop[hidden]{display:none}
+/* A permission request waiting (tools.js _syncPerms) stays in the row beside ＋; a tap scrolls to its
+   Approve / Deny card. Without it the agent sat blocked behind a question the phone never showed. */
+.phone-shell .agentpane .agent-foot > .agent-waitpill[data-waiting]{display:inline-flex !important;order:0;
+  flex:0 0 auto;align-items:center;height:44px;padding:0 12px !important;border-radius:22px;font-size:13px !important;
+  white-space:nowrap}
+/* Stop appears left of the mic: in the mic's slot, the click that ends a tap on the mic landed on it and
+   cancelled the dictation the tap had just started. */
+.phone-shell .agentpane .agent-composer .voice-mic{order:3;position:relative;overflow:visible}
+.phone-shell .agentpane .agent-composer .voice-mic svg{transition:opacity .1s ease,transform .1s ease}
+.phone-shell .agentpane .agent-composer .voice-mic:is(.ptt-held,[aria-pressed=true]),
+.phone-shell .agentpane.ptt-rec .agent-composer .voice-mic{color:var(--loss);display:inline-flex !important}
+.phone-shell .agentpane .agent-composer .voice-mic:is(.ptt-held,[aria-pressed=true]) svg,
+.phone-shell .agentpane.ptt-rec .agent-composer .voice-mic svg{opacity:0;transform:scale(.35)}
+.phone-shell .agentpane .agent-composer .voice-mic:is(.ptt-held,[aria-pressed=true])::before,
+.phone-shell .agentpane.ptt-rec .agent-composer .voice-mic::before{
+  content:'';position:absolute;width:26px;height:26px;border-radius:50%;
+  background:rgba(229,72,77,.28);pointer-events:none;
+  transform:scale(calc(1.05 + var(--ptt-lvl, 0) * 1.35));
+  transition:transform 65ms linear;animation:ptt-halo-idle 1.4s ease-in-out infinite}
+.phone-shell .agentpane .agent-composer .voice-mic:is(.ptt-held,[aria-pressed=true])::after,
+.phone-shell .agentpane.ptt-rec .agent-composer .voice-mic::after{
+  content:'';position:absolute;width:15px;height:15px;border-radius:50%;
+  background:#e5484d;box-shadow:0 0 12px rgba(229,72,77,.65);pointer-events:none;
+  transform:scale(calc(1 + var(--ptt-lvl, 0) * 0.85));
+  transition:transform 55ms linear}
+@keyframes ptt-halo-idle{0%,100%{opacity:.55}50%{opacity:.95}}
+.phone-shell .agentpane .agent-composer .voice-stop{order:2}
+.phone-shell .agentpane .agent-foot > .phone-send{display:inline-flex !important;order:5;flex:0 0 44px;
+  width:44px !important;height:44px !important;border-radius:22px !important}
+.phone-shell .agentpane .agent-foot > .phone-send[data-mode^=armed]{flex:0 0 auto;width:auto !important;padding:0 14px !important}
+.phone-shell .agentpane .agent-composer:has(.phone-send[data-mode^=armed]) :is(.phone-pocket,.voice-mic){display:none !important}
+/* Send stays through the send guard and an armed Stop, or a quick second tap lands on the mic in its slot. */
+.phone-shell .agentpane .agent-composer:has(textarea:placeholder-shown) .phone-send:not([data-mode=stop]):not([data-mode^=armed]):not([data-grace]),
+.phone-shell .agentpane .agent-composer:not(:has(textarea:placeholder-shown)) .voice-mic{display:none !important}
+/* The mouse push-to-talk cancel zone (ptt.js) is dropped on the phone (PHONE.md §4.4): it sat on the stop button. */
+.phone-shell .agentpane .ptt-x{display:none !important}
+/* Landscape (915x412): compact 40 px top bar, zero bottom/side rail. */
+@media (max-height:500px){
+  .phone-shell .phone-top{height:40px;flex-basis:40px}
+  .phone-shell .phone-mid{flex-direction:row;gap:10px;height:40px}
+  .phone-shell .phone-iconbtn{height:36px}
+  .phone-shell #shell{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+  .phone-shell.phone-keyboard #shell{padding-bottom:0}
+  .phone-shell .agentpane .agent-panel{max-height:84% !important}
+}
+
+/* Notifications panel (push.js): More › Alerts */
+.pn-panel{display:flex;flex-direction:column;gap:8px;padding:2px 4px 8px}
+.pn-state{padding:10px 12px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);font-size:14px}
+.pn-on{border-color:var(--ok,#3a8f5c)}
+.pn-blocked,.pn-insecure,.pn-unsupported{border-color:var(--bad,#c0504d)}
+.pn-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pn-btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font-size:15px}
+.pn-main{background:var(--accent,#3b82f6);border-color:transparent;color:#fff;font-weight:600}
+.pn-quiet{color:var(--dim)}
+.pn-btn[disabled]{opacity:.55}
+.pn-msg{font-size:13.5px;color:var(--dim)}
+.pn-h{margin-top:6px;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.pn-src{display:flex;align-items:center;gap:10px;min-height:38px;font-size:14.5px}
+.pn-src input{width:20px;height:20px}
+.pn-fixed{color:var(--dim)}
+.pn-log{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-ls{display:inline-block;min-width:76px;color:var(--ink)}
+/* the chat list: a chat's workers fold into one quiet row under it (phone.js chatList) */
+.phone-wkrow{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-top:-2px;
+  padding:0 10px 0 31px;background:none;border:0;border-radius:10px;color:var(--dim);font-size:13.5px;text-align:left}
+.phone-wkrow::before{content:'▸';width:12px;flex:0 0 auto;transition:transform .15s}
+.phone-wkrow[aria-expanded="true"]::before{transform:rotate(90deg)}
+.phone-workers{display:flex;flex-direction:column;gap:2px}
+.phone-workers[hidden]{display:none}
+.phone-chatrow.phone-sub{min-height:48px;padding-left:31px;font-size:14.5px}
+/* a file opened from a chat link: the whole screen, with Back at the top left (app.js openFile) */
+.phone-sheet.phone-filesheet{top:0;max-height:none;border-radius:0;padding-top:env(safe-area-inset-top)}
+.phone-filesheet .phone-grab{display:none}
+.phone-filesheet .phone-sheet-h{justify-content:flex-start;gap:6px;padding:0 6px}
+.phone-filesheet .phone-sheet-h>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-back{height:44px;padding:0 10px;background:none;border:0;color:var(--b);font-size:16px}
+.phone-filesheet .phone-sheet-b{flex:1 1 auto;padding:0;gap:0}
+.phone-filesheet .fv-body{padding:10px 14px 24px}
+.phone-filesheet .fv-theme{min-height:36px;font-size:14px}
+.phone-filesheet .fv{flex:1 1 auto;min-height:0}
+
+.phone-shell .phone-top{height:calc(48px + env(safe-area-inset-top));flex-basis:calc(48px + env(safe-area-inset-top));
+  padding-top:env(safe-area-inset-top);padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+.phone-top.phone-tabmode .phone-mid{align-items:center;padding-left:4px}
+/* Press states: a tap answers at once, everywhere in the shell. */
+.phone-shell :is(.phone-chatrow,.phone-opt,.phone-tile,.phone-att,.phone-projbtn,.phone-step,.phone-x,.phone-wkrow):active{
+  background:var(--sunk);transform:scale(.985)}
+.phone-shell :is(.phone-chatrow,.phone-opt,.phone-tile,.phone-att,.phone-projbtn){transition:transform .1s,background .1s;
+  -webkit-tap-highlight-color:transparent}
+
+/* Chat: what the owner said wears the yellow line on the right (app.css `.agent-user`), the reply runs the full width, so a turn reads at a glance. */
+.phone-shell .agentpane .agent-feed .agent-user:not(.agent-auto) img{height:auto !important;max-height:240px;border-radius:12px !important;border:0 !important}
+/* two or more photos sit side by side, not one under the other down the whole screen */
+.phone-shell .agentpane .agent-feed .agent-user:not(.agent-auto) .row:has(> img + img) > img{flex:1 1 calc(50% - 3px);width:0 !important;min-width:0;height:124px !important}
+.phone-shell .agentpane .agent-feed .agent-user:not(.agent-auto):has(.row > img + img){width:86% !important}
+.phone-shell .agentpane .agent-feed .md img{border-radius:10px;max-height:42vh;width:auto;max-width:100%;object-fit:contain}
+.phone-shell .agentpane .agent-older{display:inline-flex;align-items:center;justify-content:center;align-self:center;min-height:36px;margin:6px auto 8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--sunk);color:var(--ink);font-size:12.5px !important;font-weight:500}
+.phone-shell .agentpane .agent-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52dvh;
+  font-size:17px !important;color:var(--dim)}
+.phone-shell .agentpane .agent-empty-cwd{display:none}
+.wb-imgfail{display:inline-flex;align-items:center;gap:10px;max-width:100%;padding:8px 12px;border:1px dashed var(--line);border-radius:10px;
+  color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.phone-shell .wb-imgfail .mini{min-height:36px;padding:0 12px}
+
+/* Composer: a real rounded card, a thin ring on focus. */
+.phone-shell .agentpane .agent-composer{border-radius:18px 18px 0 0 !important;background:var(--panel)}
+.phone-shell .agentpane .agent-composer:focus-within{border-color:color-mix(in srgb,var(--accent) 70%,var(--line));box-shadow:0 1px 2px #0000001a}
+.phone-shell .agentpane .agent-composer textarea{padding:10px 6px !important}
+.phone-shell .agentpane .agent-composer .voice-mic svg{width:24px;height:24px}
+.phone-shell .agentpane .agent-foot > .phone-send svg{width:20px;height:20px}
+.phone-shell .agentpane .agent-composer .phone-plus{position:relative;isolation:isolate;color:var(--ink)}
+.phone-shell .agentpane .agent-composer .phone-plus svg{width:20px;height:20px}
+/* a 44 px target, a 36 px disc to see */
+.phone-shell .agentpane .agent-composer .phone-plus::before{content:'';position:absolute;inset:4px;z-index:-1;border-radius:50%;background:var(--sunk)}
+/* Typing: the pocket button gives its room to the words. */
+.phone-shell .agentpane .agent-composer:not(:has(textarea:placeholder-shown)) .phone-pocket{display:none}
+/* An image alone is a message (composer.js _send): with one attached the row offers Send too. The mic stays, a dictated
+   caption goes out with the photo (ptt.js sends through _send). On a narrow phone pocket mode gives its room to the words. */
+.phone-shell .agentpane .agent-composer:has(.shot:not(.shot-out):not(.shot-wait)) .phone-send:not([data-mode=stop]):not([data-mode^=armed]){display:inline-flex !important}
+@media (max-width:380px){.phone-shell .agentpane .agent-composer:has(.shot:not(.shot-out):not(.shot-wait)) .phone-pocket{display:none}}
+
+/* The attachment strip: real thumbnails, a small ✕ with a thumb-sized target, one line that scrolls sideways. */
+.shot-add,.shot-wait{display:none}
+.shot-out .shot-spin{position:absolute;left:50%;top:50%;margin:-8px 0 0 -8px;width:16px;height:16px}
+.shot .shot-x{min-width:0 !important;min-height:0 !important}
+.phone-shell .agentpane .agent-composer > div.row:has(> .shot){flex-wrap:nowrap !important;gap:8px !important;padding:6px 4px 2px !important;
+  overflow-x:auto;scrollbar-width:none;touch-action:pan-x pinch-zoom}
+.phone-shell .shot img{height:76px !important;max-width:132px !important;border-radius:14px !important;border:0 !important}
+.phone-shell .shot .shot-x{top:4px !important;right:4px !important;width:24px !important;height:24px !important;border:0;
+  background:rgba(0,0,0,.62) !important;color:#fff !important}
+.phone-shell .shot .shot-x::after{content:'';position:absolute;inset:-10px -10px -14px -14px}
+.phone-shell .shot .shot-x svg{width:12px;height:12px}
+.phone-shell .shot-wait,.phone-shell .shot-add{display:inline-flex;flex:0 0 76px;align-items:center;justify-content:center;width:76px;height:76px;
+  border-radius:14px;background:var(--sunk);position:relative}
+.phone-shell .shot-add{border:1px dashed var(--line);color:var(--dim);font-size:26px;font-weight:300}
+.phone-shell .shot-wait{animation:phone-pulse 1.2s ease-in-out infinite}
+
+/* The + sheet: two big image targets, then the chat's settings as a clean list. */
+.phone-atts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 2px 10px}
+.phone-att{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:92px;padding:0;border:0;border-radius:18px;
+  background:var(--sunk);color:var(--ink);font-size:14.5px;font-weight:550}
+.phone-att.first{background:color-mix(in srgb,var(--accent) 20%,var(--sunk))}
+.phone-att-g{display:inline-flex;color:var(--accent)}
+.phone-att-g svg{width:28px;height:28px}
+.phone-opt{min-height:52px;gap:14px;padding:0 8px}
+.phone-opt-g{display:inline-flex;flex:0 0 22px;color:var(--dim)}
+.phone-opt-g svg{width:22px;height:22px}
+.phone-opt > .phone-opt-l{flex:1 1 auto;min-width:0}
+.phone-opt > span:first-child{flex:0 0 22px}
+.phone-opt-stop{color:var(--loss)}
+.phone-opt-stop .phone-opt-g{color:var(--loss)}
+/* A toggle row's on/off is a switch; the word stays for a screen reader. */
+.phone-sw{position:relative;flex:0 0 42px;width:42px;height:24px;border-radius:12px;background:var(--line);font-size:0;transition:background .15s;max-width:none}
+.phone-sw::after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.phone-sw.on{background:var(--accent)}
+.phone-sw.on::after{transform:translateX(18px)}
+.phone-caminput{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* Chat list: two lines, an unread or waiting chat stands out. */
+.phone-row-m{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0}
+.phone-row-m .phone-row-t{flex:0 0 auto}
+.phone-row-p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:13px}
+.phone-chatrow{min-height:60px}
+.phone-chatrow.news .phone-row-t,.phone-chatrow.asks .phone-row-t{font-weight:650}
+.phone-chatrow.asks .phone-row-s{color:var(--loss);font-weight:600}
+.phone-chatrow.news .phone-row-s{color:var(--accent);font-weight:600}
+.phone-chatrow[hidden]{display:none}
+.phone-chatfilter{flex:0 0 auto;margin:0 2px 6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--sunk);color:var(--ink)}
+.phone-list .phone-sheet-b .phone-row-s:only-child{white-space:normal;max-width:none}
+
+/* More: real icons, four to a row, the phone's own things apart from the panes. */
+.phone-usage{--st-ok:#2e8b57;--st-watch:#b9830d;--st-bad:#c4432f;--st-na:var(--faint);
+  display:flex;align-items:center;gap:10px;width:calc(100% - 4px);min-height:56px;margin:2px 2px 8px;padding:10px 12px 10px 14px;
+  border:0;border-radius:16px;background:var(--sunk);color:var(--ink);text-align:left;box-sizing:border-box;
+  transition:transform .1s,background .1s;-webkit-tap-highlight-color:transparent}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .phone-usage{--st-ok:#3fae73;--st-watch:#d9a021;--st-bad:#e0604a}}
+:root[data-theme=dark] .phone-usage{--st-ok:#3fae73;--st-watch:#d9a021;--st-bad:#e0604a}
+.phone-usage:active{transform:scale(.985)}
+.phone-usage-item{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.phone-usage-item[hidden],.phone-usage-sep[hidden]{display:none}
+.phone-usage-item:first-child{flex:0 1 auto}
+.phone-usage-item.stale{opacity:.55}
+.phone-usage-k{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);line-height:1.2}
+.phone-usage-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--st-na)}
+.phone-usage-dot[data-s=ok]{background:var(--st-ok)}
+.phone-usage-dot[data-s=watch]{background:var(--st-watch)}
+.phone-usage-dot[data-s=bad]{background:var(--st-bad)}
+.phone-usage-v{font-family:var(--mono);font-size:13.5px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone-usage-sep{flex:0 0 1px;align-self:stretch;margin:2px 0;background:var(--line)}
+.phone-usage-chev{flex:0 0 auto;color:var(--faint);font-size:18px;line-height:1;margin-left:auto}
+.phone-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.phone-tile{height:78px;gap:7px;border:0;border-radius:16px;font-size:12px;line-height:1.15}
+.phone-tile-g{display:inline-flex;color:var(--ink)}
+.phone-tile-g svg{width:24px;height:24px}
+.phone-sect{margin:12px 8px 4px;color:var(--dim);font-size:12.5px;font-weight:600}
+
+/* The swipe: the card under the finger casts an edge, the neighbour shows its own last rows. */
+.phone-shell.phone-dragging #main{box-shadow:0 0 28px rgba(0,0,0,.45);z-index:41;position:relative;background:var(--bg)}
+.phone-shell .phone-peek:not([hidden]){justify-content:flex-start;padding:14px 12px 0;overflow:hidden}
+.phone-peek-t{flex:0 0 auto;font-size:14px;color:var(--dim);font-weight:600}
+.phone-peek-f{flex:1 1 auto;min-height:0;overflow:hidden;pointer-events:none;font-size:16px}
+.phone-peek-x{padding-top:16px}
+.phone-peek.from-left :is(.phone-peek-t,.phone-peek-x){text-align:right}
+.phone-peek-f[hidden],.phone-peek-x[hidden]{display:none}
+
+/* Lightbox on the phone: the picture to the edges, a ✕ always in reach (phone.js). */
+.phone-shell .wb-lightbox{background:#000;--lbt:0px;--lbr:0px;--lbb:0px;--lbl:0px}
+.phone-lb-x{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:92;width:44px;height:44px;border:0;border-radius:22px;
+  background:rgba(255,255,255,.16);color:#fff;font-size:18px}
+
+/* Phone-only clean-ups in panes. */
+.phone-shell .phone-hide{display:none !important}
+.phone-shell .apps-side{display:none}
+
+/* Camera: the whole screen, the shutter under the thumb. */
+.phone-camera .phone-scrim,.phone-camera .phone-sheet{display:none}
+.cam{position:fixed;inset:0;z-index:1000;display:block;background:#000;color:#fff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.cam-video.mirror{transform:scaleX(-1)}
+.cam-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cam-flash.go{animation:cam-flash .16s ease-out}
+@keyframes cam-flash{0%{opacity:.75}100%{opacity:0}}
+.cam-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left))}
+.cam-top .grow{flex:1}
+.cam-btn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:0;border-radius:24px;background:rgba(0,0,0,.45);color:#fff}
+.cam-btn svg{width:24px;height:24px}
+.cam-btn[hidden],.cam-stack[hidden],.cam-zooms[hidden],.cam-msg[hidden]{display:none}
+/* Done keeps its place while hidden: the shutter must not move under a thumb between two shots */
+.cam-done[hidden]{display:block;visibility:hidden}
+.cam-torch[aria-pressed=true]{background:#fff;color:#111}
+.cam-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding:12px calc(18px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+  background:linear-gradient(transparent,rgba(0,0,0,.55) 40%)}
+.cam-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%;max-width:420px}
+.cam-slot{display:flex;align-items:center;justify-content:center}
+.cam-shutter{width:76px;height:76px;padding:0;border:4px solid #fff;border-radius:50%;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 3px #0005;transition:transform .08s,background .08s}
+.cam-shutter:active{transform:scale(.92);background:#fff}
+.cam-shutter:disabled{opacity:.35}
+.cam-stack{position:relative;width:52px;height:52px;padding:0;border:2px solid #fff;border-radius:12px;background:#222 center/cover no-repeat}
+.cam-stack::after{content:attr(data-n);position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;line-height:22px;text-align:center}
+.cam-done{min-width:150px;height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--accent);color:#fff;font-size:15.5px;font-weight:650}
+.cam-zooms{display:inline-flex;gap:6px;padding:4px;border-radius:24px;background:rgba(0,0,0,.45)}
+.cam-zoom{width:44px;height:36px;padding:0;border:0;border-radius:18px;background:none;color:#fff;font-size:13.5px;font-weight:600}
+.cam-zoom[aria-pressed=true]{background:rgba(255,255,255,.26)}
+.cam-msg{position:absolute;left:24px;right:24px;top:38%;padding:16px 18px;border-radius:16px;background:rgba(30,30,30,.92);font-size:15px;line-height:1.45;text-align:center}
+.cam-msg p{margin:0}
+.cam-alt{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#fff;color:#111;font-size:15px;font-weight:600}
+/* Landscape: the shutter column runs down the right side, where the thumb is. */
+@media (max-height:500px){
+  .cam-bottom{top:0;left:auto;width:auto;flex-direction:row-reverse;padding:0 calc(14px + env(safe-area-inset-right)) 0 10px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.5) 40%)}
+  .cam-row{grid-template-columns:1fr;grid-template-rows:1fr auto 1fr;height:100%;width:auto;justify-items:center}
+  .cam-done{min-width:0;padding:0 14px}
+  .phone-shell .phone-top{height:calc(40px + env(safe-area-inset-top));flex-basis:calc(40px + env(safe-area-inset-top))}
+  .phone-tiles{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .phone-atts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .phone-att{height:64px}
+}
+
+/* second pass: approvals are first class on a phone (read the whole command, thumb-sized answers) */
+.phone-shell .agent-perm{padding:12px !important;border-radius:0 12px 12px 0 !important}
+.phone-shell .agent-perm-head{flex-wrap:wrap !important;align-items:baseline}
+.phone-shell .agent-perm-head > span:nth-child(2){font-size:15px !important}
+.phone-shell .agent-perm-sum{flex:1 1 100%;max-height:30vh;overflow:auto !important;white-space:pre-wrap !important;
+  overflow-wrap:anywhere;font-size:13px !important;line-height:19px;color:var(--ink) !important}
+.phone-shell .agent-perm-why{font-size:14px !important;line-height:20px;margin-top:6px !important}
+.phone-shell .agent-perm-btns{margin-top:10px !important;gap:8px !important}
+.phone-shell .agent-perm-btns button{flex:1 1 0;min-height:44px;font-size:15px !important;border-radius:10px}
+.phone-shell .agent-perm-gate{flex:1 1 100%;font-size:12px !important}
+.phone-shell .agent-question{padding:12px !important;border-radius:0 12px 12px 0}
+.phone-shell .agent-question legend{font-size:16px;line-height:22px;margin-bottom:4px}
+.phone-shell .agent-qopt{display:flex !important;align-items:center;gap:10px;min-height:44px;margin:0 !important;padding:6px 0;
+  font-size:15px;line-height:20px}
+.phone-shell .agent-qopt input{flex:0 0 auto;width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.phone-shell .agent-qopt-t .faint{display:block;font-size:13px;line-height:18px}
+.phone-shell .agent-qopt-t{min-width:0}
+.phone-shell .agent-question input[type=text],.phone-shell .agent-question input[type=password]{min-height:44px;font-size:16px;border-radius:10px;box-sizing:border-box}
+.phone-shell .agent-q-btns button{min-height:44px;flex:1 1 0;font-size:15px !important;border-radius:10px}
+.phone-shell .agent-q-btns button[type=submit]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:650}
+/* words queued behind the turn: readable */
+.phone-shell .agent-queued{font-size:14px !important;padding:8px 12px !important;border-radius:12px !important}
+.phone-shell .agent-wait{font-size:12.5px;padding:2px 12px}
+/* the chat list's filter stays reachable */
+.phone-shell .phone-chatfilter{position:sticky;top:0;z-index:1;font-size:16px}
+.phone-row-proj{color:var(--dim);font-weight:400}
+/* past chats panel: the Close target and the rows */
+.phone-shell .agentpane .agent-panel-close{width:44px !important;height:44px !important;top:0 !important;right:0 !important;
+  border:0 !important;background:none !important;font-size:18px;line-height:44px !important}
+.phone-shell .agentpane .agent-panel input[data-hist-search]{min-height:44px;font-size:16px !important;border-radius:22px;padding:0 14px}
+.phone-shell .agentpane .agent-panel .row > button.mini{min-height:40px;min-width:44px;font-size:13px !important}
+/* Videos: a checkbox with a thumb-sized label, the search on its own line */
+.phone-shell .videos-head{flex-wrap:wrap}
+.phone-shell .videos-q{flex:1 1 100% !important;min-height:44px;font-size:16px}
+.phone-shell .videos-head label{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.phone-shell .videos-all{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+@media (orientation:portrait){.phone-shell .agentpane .agent-panel{max-height:72% !important}}
+.phone-shell .phone-chatfilter{box-shadow:0 -6px 0 var(--panel),0 6px 0 var(--panel)}
+/* The chat scrolls on behind the floating composer: this strip stops its text showing in the gap below the composer. */
+.phone-shell .agentpane .agent-dock::after{content:'';position:absolute;left:0;right:0;top:18px;bottom:0;z-index:-1;background:var(--bg)}
+.phone-tile.phone-rec-on .phone-tile-g,.phone-tile.phone-rec-on{color:var(--loss)}
+
+/* Mobile Agents (swarm) redesign: clean elevated cards, pill counters, zero clipped text or ledger clutter */
+.phone-shell .sw-top{padding:10px 14px 4px !important;gap:8px !important;border-bottom:0}
+.phone-shell .sw-theme{display:none !important}
+.phone-shell .sw-sum{gap:6px !important;flex-wrap:wrap}
+.phone-shell .sw-count{padding:5px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--hair);font-size:12px;line-height:16px}
+.phone-shell .sw-count[data-count=working]{border-color:color-mix(in srgb,var(--gain) 45%,var(--hair));background:color-mix(in srgb,var(--gain) 9%,var(--panel))}
+.phone-shell .sw-count[data-count=need]{border-color:color-mix(in srgb,var(--yel) 55%,var(--hair));background:color-mix(in srgb,var(--yel) 10%,var(--panel))}
+.phone-shell .sw-node{border-radius:14px !important;padding:10px 14px !important;gap:11px !important;background:var(--panel) !important;border:1px solid var(--hair) !important;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.phone-shell .sw-node[data-state=working]{border-color:color-mix(in srgb,var(--gain) 55%,var(--hair)) !important;background:color-mix(in srgb,var(--gain) 6%,var(--panel)) !important;box-shadow:0 0 0 1px color-mix(in srgb,var(--gain) 20%,transparent),0 2px 10px rgba(0,0,0,.22) !important}
+.phone-shell .sw-node[data-state=child]{border-color:color-mix(in srgb,var(--accent) 34%,var(--hair)) !important}
+.phone-shell .sw-node[data-state=idle]{background:color-mix(in srgb,var(--panel) 72%,var(--bg)) !important}
+.phone-shell .sw-node[data-depth="0"] .sw-name,.phone-shell .sw-name{font-size:14px !important;font-weight:600;letter-spacing:-.01em}
+.phone-shell .sw-model{padding:1px 7px;border-radius:999px;background:var(--sunk);color:var(--dim);font-size:10.5px;flex:0 0 auto !important;line-height:15px}
+.phone-shell .sw-line2{font-size:12.5px !important;line-height:18px !important;color:var(--dim)}
+.phone-shell .sw-time{font-size:11px;color:var(--faint)}
+.phone-shell .sw-inside{margin-top:5px !important}
+.phone-shell .sw-pod,.phone-shell .sw-more{min-height:36px !important;height:36px !important;padding:0 12px !important;border-radius:999px !important;border:1px solid var(--hair) !important;background:var(--sunk) !important;font-size:12px !important;color:var(--dim) !important;display:inline-flex;align-items:center}
+.phone-shell .sw-quiet{min-height:36px !important;height:36px !important;line-height:34px !important;padding:0 14px !important;border-radius:999px !important;border:1px solid var(--hair) !important;background:var(--panel) !important;color:var(--dim) !important;font-size:12.5px !important}
+
+/* Mobile PTT: generous floating X cancel orb over the chat pane */
+.phone-shell .agentpane{position:relative}
+.phone-ptt-cancel{position:absolute;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;transition:transform .14s ease,opacity .14s ease}
+.phone-ptt-cancel[hidden]{display:none !important}
+.phone-ptt-x{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:500;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1.5px solid var(--line);color:var(--dim);box-shadow:0 6px 24px rgba(0,0,0,.38);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .14s ease,background .14s ease,border-color .14s ease,color .14s ease}
+.phone-ptt-xlbl{font-size:12px;font-weight:500;color:var(--dim);background:color-mix(in srgb,var(--panel) 88%,transparent);padding:3px 10px;border-radius:999px;border:1px solid var(--hair);white-space:nowrap}
+.phone-ptt-cancel.hot .phone-ptt-x{background:#e5484d;border-color:#ff7b72;color:#fff;transform:scale(1.2);box-shadow:0 0 24px rgba(229,72,77,.65)}
+.phone-ptt-cancel.hot .phone-ptt-xlbl{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 50%,transparent)}
+.phone-shell .agentpane .agent-composer .voice-mic.ptt-cancel-hot::after{opacity:.35;transform:scale(.8)}
+.phone-shell .agentpane .agent-composer .voice-mic.ptt-cancel-hot::before{opacity:.12}
+.phone-shell .agentpane:has(.voice-mic.ptt-held) .voice-stop{display:none !important}

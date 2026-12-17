@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<!-- IN A BROWSER TAB THIS MUST STAY PLAIN. viewport-fit=cover asks to draw
+     edge to edge, and in a tab that means underneath the browser's own toolbar:
+     it was set unconditionally on 2026-09-06 and the user's next words were "i
+     dont see shit again the top bar is covered by the chrome top bar". The
+     browser already insets a tab for its own chrome; there is nothing here to
+     opt into.
+     Installed to the home screen there IS: display:standalone runs fullscreen,
+     so the status bar lands on the nav and the home indicator on the composer's
+     send button, and env(safe-area-inset-*) reports 0 until viewport-fit=cover
+     is set. Hence the script below — the flag goes on only in that mode, and
+     app.css gates the insets on the same @media (display-mode:standalone). -->
+<meta id="vp" name="viewport" content="width=device-width,initial-scale=1">
+<script>
+  try {
+    if (matchMedia('(display-mode:standalone)').matches ||
+        matchMedia('(display-mode:fullscreen)').matches ||
+        navigator.standalone === true) {
+      document.getElementById('vp').content =
+        'width=device-width,initial-scale=1,viewport-fit=cover';
+    }
+  } catch (e) {}
+</script>
+<title>Workbench</title>
+<!-- installable as an app: Edge/Chrome give it a borderless window and its own
+     taskbar entry, which is the whole point of the multi-window shell.
+     localhost is a secure context, so this works on 127.0.0.1 with no TLS. -->
+<!-- use-credentials: a manifest is fetched with credentials OMITTED by
+     default, so in remote mode (server.py --remote) the authenticated
+     server would 401 it and the app would stop being installable on the
+     phone. Same-origin either way, so locally this changes nothing. -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+<!-- Workbench draws its own dark theme. Dark Reader (its #181a1b background was in the owner's screenshot, 2026-10-04)
+     repainted the twin anyway and turned the striped frenzy bars into empty grey; this tag makes it stand down. -->
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f1319" media="(prefers-color-scheme:dark)">
+<!-- The theme is a stored choice, not the OS's (2026-09-01). Stamped here,
+     before the stylesheet, so the first paint is already the right one —
+     app.js boots after its fetches, which was one dark-to-light flash. -->
+<script>try{document.documentElement.setAttribute('data-theme',
+  localStorage.getItem('wb-theme')==='light'?'light':'dark')}catch(e){
+  document.documentElement.setAttribute('data-theme','dark')}</script>
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/phone.css">
+<link rel="stylesheet" href="/static/walk.css">
+<!-- Workbench tabs: the strip right of Home and the "which tab?" chooser (static/tabs.js). -->
+<link rel="stylesheet" href="/static/tabs.css">
+<!-- The top bar and the agents' wires (static/headbar.js, static/wires.js). -->
+<link rel="stylesheet" href="/static/headbar.css">
+<!-- Today's goals pill in the top bar (static/goals.js, panes/goals.py). -->
+<link rel="stylesheet" href="/static/goals.css">
+<!-- Friends list and live chat between people (static/chat.js, panes/chat.py): the button sits between the recorder and the goals pill. -->
+<link rel="stylesheet" href="/static/chat.css">
+</head><!-- spellcheck off for the whole workbench (2026-09-02): every text box
+     in here holds prompts, paths, flags and identifiers, and the red squiggle
+     under half of them is noise. Descendants inherit this. -->
+<body spellcheck="false">
+<div id="shell">
+  <header>
+    <div class="brand">Workbench</div>
+    <!-- the plan meters (Ops > Usage): three bars, coloured by pace -->
+    <div id="providerBars">
+      <div id="quotaBars" title="Anthropic usage — open Ops › Usage" hidden></div>
+      <div id="geminiBars" title="Gemini (agy) usage — open Ops › Usage" hidden></div>
+      <div id="openaiBars" title="OpenAI usage — open Ops › Usage" hidden></div>
+    </div>
+    <nav id="nav"></nav>
+    <!-- the pre-boot placeholder for the theme control. Inline SVG, not an emoji:
+       an emoji would arrive in its own colour, and the shell swaps this for the
+       glyph of whichever of the three theme states is actually current. -->
+  <button class="icon" id="themeBtn" title="light / dark / system"
+          aria-label="theme"><svg class="wbi" viewBox="0 0 16 16" fill="none"
+    stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"
+    ><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"
+    stroke="none"/></svg></button>
+  </header>
+  <div id="main"><div class="empty"><span class="spin"></span></div></div>
+</div>
+<div id="toast"></div>
+<script src="/static/vendor/katex/katex.min.js"></script>
+<!-- Browser Back is off (static/noback.js). Before app.js on purpose: its
+     hashchange listener must run first to swallow a Back's stale route. -->
+<!-- The action log's browser half: first, so it sees every request. -->
+<script src="/static/actions.js"></script>
+<script src="/static/noback.js"></script>
+<!-- One motion rule for every page: endless animation stops when hidden, under load, while text is selected. -->
+<script src="/static/motion.js"></script>
+<!-- The agent tree: the Agents page and an agent pane's workers strip draw it the same way. -->
+<script src="/static/swarmtree.js"></script>
+<script src="/static/headbar.js"></script>
+<!-- The call recorder button left of the CPU chip and its transcript panel (static/callrec.js, panes/callrec.py, tools/callrec.py). -->
+<script src="/static/callrec.js"></script>
+<script src="/static/goals.js"></script>
+<script src="/static/chat.js"></script>
+<script src="/static/joint.js"></script>
+<script src="/static/wires.js"></script>
+<script src="/static/shell/dom.js"></script>
+<script src="/static/shell/api.js"></script>
+<script src="/static/shell/layout.js"></script>
+<script src="/static/shell/tabs.js"></script>
+<script src="/static/app.js"></script>
+<!-- Workbench tabs (panes/tabs.py): the strip and the chooser; WB.tabs in shell/tabs.js binds and saves. -->
+<script src="/static/tabs.js"></script>
+<!-- Yes / No buttons for a vault grant or an action approval, in the asking agent pane (panes/grant.py). -->
+<script src="/static/grantcard.js"></script>
+<!-- Buttons for a question an agent asks him, in that pane (panes/question.py). -->
+<script src="/static/question.js"></script>
+<!-- Letters: agents ask the owner for a ruling; the envelope in the header and the phone top bar. -->
+<script src="/static/letters.js"></script>
+<!-- GPU queue quiet hours: pause and clock buttons next to the envelope (panes/gpuq.py). -->
+<script src="/static/gpuq.js"></script>
+<!-- Usage collector for the Usage pane (DESIGN.md section 4: a control must
+     earn its place). Loaded once for the whole shell, after WB exists; see
+     static/usage.js for what it does and does not record. -->
+<script src="/static/usage.js"></script>
+<!-- Push-to-talk: hold mouse button 4 to dictate into the selected agent pane
+     (static/ptt.js; transcribed locally by panes/stt.py). -->
+<script src="/static/ptt.js"></script>
+<script src="/static/phone_camera.js"></script>
+<script src="/static/phone.js"></script>
+<script src="/static/push.js"></script>
+<script src="/static/voice.js"></script>
+<!-- Walk mode: speech to speech with the Workbench through headphones, the phone's one voice mode (static/walk.js,
+     panes/walk.py). It replaced pocket mode (static/pocket.js), whose files go once the owner has passed a walk. -->
+<script src="/static/walk.js"></script>
+<!-- Tab attention: an agent that finished while the tab was in the background
+     turns the favicon orange and blinks the title (static/attention.js). -->
+<script src="/static/attention.js"></script>
+<script>WB.boot();</script>
+</body></html>

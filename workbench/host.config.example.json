@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "my-laptop",
+  "owner_name": "the user",
+  "default_model": "",
+  "paths": {"workspace": ".", "agent_state": ".workbench/agents"},
+  "ports": {"workbench": 8380, "remote": 8390, "dashboard": 8377},
+  "agent": {"default_mode": "acceptEdits"},
+  "cli_autoupdate": false,
+  "local": {
+    "enabled": false,
+    "base_url": "http://127.0.0.1:8080/v1",
+    "model": "local-model",
+    "api_key_env": "WB_LOCAL_API_KEY",
+    "tools": true,
+    "context_window": 8192,
+    "max_tokens": 2048
+  },
+  "remote": {
+    "enabled": false,
+    "agent": false,
+    "host": "",
+    "origin": "",
+    "tls_cert": "",
+    "tls_key": ""
+  },
+  "push": {"contact": ""},
+  "privacy": {"needles": []},
+  "peers": []
+}

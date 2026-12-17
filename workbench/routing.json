@@ -1,0 +1,7 @@
+{
+  "_why": "Model routing for delegated workers (panes/model_routing.py). provider_default picks the provider of a brand-new agent pane; kinds and models are empty, so every worker uses the model you pick. See ONBOARDING.md.",
+  "provider_default": "google",
+  "default_kind": "build",
+  "kinds": {},
+  "models": {}
+}
